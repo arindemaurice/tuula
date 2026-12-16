@@ -19,7 +19,15 @@ from apps.organisations.services import (
     user_can_access_property,
     user_has_property_permission,
 )
-from apps.properties.models import Listing, ListingMedia, ListingStatusEvent, Property, SavedListing, Unit
+from apps.properties.models import (
+    Listing,
+    ListingMedia,
+    ListingStatusEvent,
+    Property,
+    PropertyManagementGrant,
+    SavedListing,
+    Unit,
+)
 from apps.properties.serializers import (
     ListingMediaSerializer,
     ListingPublicSerializer,
@@ -270,3 +278,94 @@ class SavedListingDeleteView(APIView):
     def delete(self, request, listing_id):
         SavedListing.objects.filter(user=request.user, listing_id=listing_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ListingLifecycleActionView(APIView):
+    action_type = "pause"
+
+    @extend_schema(request=None, responses={200: ListingPublicSerializer})
+    @transaction.atomic
+    def post(self, request, pk):
+        listing = get_object_or_404(Listing, id=pk)
+        if not user_has_property_permission(request.user, listing.unit.property, "listing.manage"):
+            raise PermissionDenied("You do not have permission to manage this listing.")
+
+        prev = listing.status
+        if self.action_type == "confirm":
+            if listing.status != Listing.Status.PUBLISHED:
+                return Response({"detail": "Only published listings can confirm availability."}, status=status.HTTP_409_CONFLICT)
+            listing.last_confirmed_at = timezone.now()
+            listing.save(update_fields=["last_confirmed_at", "updated_at"])
+            return Response(ListingPublicSerializer(listing).data)
+
+        if listing.status in (Listing.Status.SUSPENDED, Listing.Status.REJECTED, Listing.Status.REMOVED):
+            return Response({"detail": "Moderated listings cannot be modified by advertiser."}, status=status.HTTP_409_CONFLICT)
+
+        target_status = Listing.Status.PAUSED if self.action_type == "pause" else Listing.Status.UNAVAILABLE
+        listing.status = target_status
+        listing.save(update_fields=["status", "updated_at"])
+        ListingStatusEvent.objects.create(
+            listing=listing,
+            previous_status=prev,
+            new_status=target_status,
+            actor=request.user,
+            reason=f"Marked {target_status} by authorised advertiser.",
+        )
+        return Response(ListingPublicSerializer(listing).data)
+
+
+class PropertyManagementGrantView(APIView):
+    @extend_schema(responses={200: list})
+    def get(self, request, pk):
+        prop = get_object_or_404(get_accessible_properties(request.user), id=pk)
+        if not user_has_property_permission(request.user, prop, "property.edit"):
+            raise PermissionDenied("Only property owners/managers can view authority grants.")
+        grants = PropertyManagementGrant.objects.filter(property=prop).values(
+            "id", "user_id", "organisation_id", "scope", "permissions", "valid_from", "valid_to", "revoked_at"
+        )
+        return Response(list(grants))
+
+    @extend_schema(request=dict, responses={201: dict})
+    @transaction.atomic
+    def post(self, request, pk):
+        prop = get_object_or_404(get_accessible_properties(request.user), id=pk)
+        if not user_has_property_permission(request.user, prop, "property.edit"):
+            raise PermissionDenied("Only property owners/managers can issue authority grants.")
+        target_email = (request.data.get("email") or "").strip().lower()
+        target_user = get_object_or_404(User, email=target_email)
+        grant = PropertyManagementGrant.objects.create(
+            property=prop,
+            user=target_user,
+            scope=(request.data.get("scope") or "advertise")[:32],
+            permissions=request.data.get("permissions") or ["listing.manage"],
+            granted_by=request.user,
+            valid_from=timezone.now(),
+        )
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="property.grant_issued",
+            resource_type="property_management_grant",
+            resource_id=str(grant.id),
+            organisation_id=prop.organisation_id,
+        )
+        return Response({"id": str(grant.id), "scope": grant.scope}, status=status.HTTP_201_CREATED)
+
+
+class PropertyManagementGrantRevokeView(APIView):
+    @extend_schema(request=None, responses={200: dict})
+    @transaction.atomic
+    def post(self, request, pk, grant_id):
+        prop = get_object_or_404(get_accessible_properties(request.user), id=pk)
+        if not user_has_property_permission(request.user, prop, "property.edit"):
+            raise PermissionDenied("Only property owners/managers can revoke authority grants.")
+        grant = get_object_or_404(PropertyManagementGrant, id=grant_id, property=prop)
+        grant.revoked_at = timezone.now()
+        grant.save(update_fields=["revoked_at", "updated_at"])
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="property.grant_revoked",
+            resource_type="property_management_grant",
+            resource_id=str(grant.id),
+            organisation_id=prop.organisation_id,
+        )
+        return Response({"id": str(grant.id), "revoked_at": grant.revoked_at})

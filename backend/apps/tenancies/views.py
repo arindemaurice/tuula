@@ -1,6 +1,11 @@
+from pathlib import Path
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
@@ -11,8 +16,11 @@ from rest_framework.views import APIView
 
 from apps.common.storage import store_private_document
 from apps.enquiries.models import Application
+from apps.finance.models import DepositRecord, FinancialEvent
+from apps.operations.models import AuditEvent
 from apps.organisations.services import get_accessible_properties, user_has_property_permission
-from apps.tenancies.models import Agreement, Inspection, Tenancy
+from apps.properties.models import Unit
+from apps.tenancies.models import Agreement, Inspection, InspectionItem, Tenancy
 from apps.tenancies.services import TenancyOverlapError, activate_tenancy
 
 
@@ -143,3 +151,173 @@ class AgreementUploadView(APIView):
             uploaded_by=request.user,
         )
         return Response(AgreementSerializer(ag).data, status=status.HTTP_201_CREATED)
+
+
+class AgreementDownloadView(APIView):
+    @extend_schema(responses={200: bytes})
+    def get(self, request, tenancy_id, ag_id):
+        tenancy = get_object_or_404(Tenancy, id=tenancy_id)
+        is_party = tenancy.parties.filter(user=request.user).exists()
+        is_mgr = user_has_property_permission(request.user, tenancy.unit.property, "tenancy.manage")
+        if not (is_party or is_mgr):
+            raise PermissionDenied("Not authorised to download this agreement.")
+        ag = get_object_or_404(Agreement, id=ag_id, tenancy=tenancy)
+        file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / ag.storage_key).resolve()
+        root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
+        if not str(file_path).startswith(str(root_path)) or not file_path.exists():
+            return Response({"detail": "Agreement file not found."}, status=status.HTTP_404_NOT_FOUND)
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="agreement.downloaded",
+            resource_type="agreement",
+            resource_id=str(ag.id),
+            organisation_id=tenancy.lessor_organisation_id,
+        )
+        return FileResponse(open(file_path, "rb"), as_attachment=True, filename=file_path.name)
+
+
+class TenancyRenewView(APIView):
+    @extend_schema(request=dict, responses={200: TenancySerializer})
+    @transaction.atomic
+    def post(self, request, tenancy_id):
+        tenancy = get_object_or_404(Tenancy, id=tenancy_id)
+        if not user_has_property_permission(request.user, tenancy.unit.property, "tenancy.manage"):
+            raise PermissionDenied("Not authorised to renew this tenancy.")
+        if tenancy.status not in (Tenancy.Status.ACTIVE, Tenancy.Status.RENEWED):
+            return Response({"detail": "Only active tenancies can be renewed."}, status=status.HTTP_409_CONFLICT)
+
+        raw_end = request.data.get("new_end_date")
+        new_end = parse_date(str(raw_end)) if raw_end else None
+        if not new_end:
+            raise ValidationError({"new_end_date": "Valid YYYY-MM-DD new_end_date is required."})
+        if tenancy.end_date and new_end <= tenancy.end_date:
+            raise ValidationError({"new_end_date": "new_end_date must be after current end_date."})
+
+        if "rent_amount" in request.data:
+            try:
+                new_rent = int(request.data["rent_amount"])
+            except (TypeError, ValueError):
+                raise ValidationError({"rent_amount": "rent_amount must be an integer."})
+            if new_rent < 0:
+                raise ValidationError({"rent_amount": "rent_amount cannot be negative."})
+            tenancy.rent_amount = new_rent
+
+        tenancy.end_date = new_end
+        tenancy.status = Tenancy.Status.RENEWED
+        tenancy.save(update_fields=["end_date", "rent_amount", "status", "updated_at"])
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="tenancy.renewed",
+            resource_type="tenancy",
+            resource_id=str(tenancy.id),
+            organisation_id=tenancy.lessor_organisation_id,
+            metadata={"new_end_date": str(new_end), "rent_amount_ugx": tenancy.rent_amount},
+        )
+        return Response(TenancySerializer(tenancy).data)
+
+
+class TenancyTerminateView(APIView):
+    @extend_schema(request=dict, responses={200: TenancySerializer})
+    @transaction.atomic
+    def post(self, request, tenancy_id):
+        tenancy = get_object_or_404(Tenancy, id=tenancy_id)
+        if not user_has_property_permission(request.user, tenancy.unit.property, "tenancy.manage"):
+            raise PermissionDenied("Not authorised to terminate this tenancy.")
+        if tenancy.status in (Tenancy.Status.ENDED, Tenancy.Status.TERMINATED):
+            return Response({"detail": "Tenancy is already closed."}, status=status.HTTP_409_CONFLICT)
+
+        try:
+            deducted = int(request.data.get("deducted_amount", 0))
+            refunded = int(request.data.get("refunded_amount", 0))
+        except (TypeError, ValueError):
+            raise ValidationError("Deposit settlement amounts must be integers.")
+        if deducted < 0 or refunded < 0:
+            raise ValidationError("Deposit settlement amounts cannot be negative.")
+
+        reason = (request.data.get("reason") or "Move-out and deposit settlement").strip()
+        dep, _ = DepositRecord.objects.get_or_create(
+            tenancy=tenancy,
+            defaults={"agreed_amount": tenancy.deposit_amount, "held_amount": tenancy.deposit_amount},
+        )
+        dep.deducted_amount = deducted
+        dep.refunded_amount = refunded
+        dep.save(update_fields=["deducted_amount", "refunded_amount", "updated_at"])
+
+        if deducted > 0:
+            FinancialEvent.objects.create(
+                tenancy=tenancy,
+                event_type=FinancialEvent.EventType.DEPOSIT_DEDUCTION,
+                signed_amount=-deducted,
+                reason=reason,
+                actor=request.user,
+            )
+        if refunded > 0:
+            FinancialEvent.objects.create(
+                tenancy=tenancy,
+                event_type=FinancialEvent.EventType.DEPOSIT_REFUND,
+                signed_amount=-refunded,
+                reason=reason,
+                actor=request.user,
+            )
+
+        tenancy.status = Tenancy.Status.TERMINATED
+        tenancy.save(update_fields=["status", "updated_at"])
+        tenancy.unit.occupancy_status = Unit.OccupancyStatus.VACANT
+        tenancy.unit.save(update_fields=["occupancy_status", "updated_at"])
+
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="tenancy.terminated",
+            resource_type="tenancy",
+            resource_id=str(tenancy.id),
+            organisation_id=tenancy.lessor_organisation_id,
+            metadata={"deducted_ugx": deducted, "refunded_ugx": refunded},
+        )
+        return Response(TenancySerializer(tenancy).data)
+
+
+class TenancyInspectionsView(APIView):
+    @extend_schema(responses={200: list})
+    def get(self, request, tenancy_id):
+        tenancy = get_object_or_404(Tenancy, id=tenancy_id)
+        is_party = tenancy.parties.filter(user=request.user).exists()
+        is_staff = user_has_property_permission(request.user, tenancy.unit.property, "maintenance.manage")
+        if not (is_party or is_staff):
+            raise PermissionDenied("Not authorised to view inspections for this tenancy.")
+        data = [
+            {
+                "id": str(insp.id),
+                "inspection_type": insp.inspection_type,
+                "inspected_at": insp.inspected_at,
+                "summary": insp.summary,
+                "items": list(insp.items.values("area", "condition", "notes")),
+            }
+            for insp in tenancy.inspections.prefetch_related("items").order_by("-inspected_at")
+        ]
+        return Response(data)
+
+    @extend_schema(request=dict, responses={201: dict})
+    @transaction.atomic
+    def post(self, request, tenancy_id):
+        tenancy = get_object_or_404(Tenancy, id=tenancy_id)
+        if not user_has_property_permission(request.user, tenancy.unit.property, "maintenance.manage"):
+            raise PermissionDenied("Only authorised staff/landlords can record inspections.")
+        insp_type = request.data.get("inspection_type", Inspection.InspectionType.MOVE_IN)
+        if insp_type not in Inspection.InspectionType.values:
+            raise ValidationError({"inspection_type": "Invalid inspection_type."})
+        insp = Inspection.objects.create(
+            tenancy=tenancy,
+            unit=tenancy.unit,
+            inspection_type=insp_type,
+            inspected_at=timezone.now(),
+            inspector=request.user,
+            summary=(request.data.get("summary") or "")[:500],
+        )
+        for item in request.data.get("items") or []:
+            InspectionItem.objects.create(
+                inspection=insp,
+                area=(item.get("area") or "General")[:80],
+                condition=(item.get("condition") or "Good")[:32],
+                notes=item.get("notes") or "",
+            )
+        return Response({"id": str(insp.id), "inspection_type": insp.inspection_type}, status=status.HTTP_201_CREATED)
