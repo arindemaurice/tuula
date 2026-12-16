@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BadgeCheck, BedDouble, Bath, MapPin, ShieldAlert } from "lucide-react";
-import { formatUGX, ListingItem } from "@/lib/api";
+import { formatUGX, ListingItem, mediaUrl } from "@/lib/api";
 
 const ROLE_LABELS: Record<string, string> = {
   landlord: "Landlord",
@@ -12,6 +12,8 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function PropertyCard({ listing }: { listing: ListingItem }) {
   const { advertiser } = listing;
+  const coverKey = listing.media?.[0]?.storage_key;
+  const coverSrc = coverKey ? mediaUrl(coverKey) : null;
   const initials = advertiser.display_name
     .split(" ")
     .map((p) => p[0])
@@ -25,7 +27,9 @@ export function PropertyCard({ listing }: { listing: ListingItem }) {
         style={{
           position: "relative",
           aspectRatio: "16 / 10",
-          background: "linear-gradient(135deg, #0e6b4e 0%, #1b4332 100%)",
+          background: coverSrc
+            ? `url(${coverSrc}) center/cover no-repeat`
+            : "linear-gradient(135deg, #0e6b4e 0%, #1b4332 100%)",
           display: "flex",
           alignItems: "flex-end",
           padding: 12,

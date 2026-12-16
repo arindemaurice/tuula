@@ -91,6 +91,7 @@ export default function WorkspacePage() {
   const [listingUnitId, setListingUnitId] = useState("");
   const [listingHeadline, setListingHeadline] = useState("");
   const [listingDesc, setListingDesc] = useState("");
+  const [listingPhotos, setListingPhotos] = useState<FileList | null>(null);
 
   const [replyBodies, setReplyBodies] = useState<Record<string, string>>({});
   const [payTenancyId, setPayTenancyId] = useState("");
@@ -200,10 +201,18 @@ export default function WorkspacePage() {
           available_from: new Date().toISOString().slice(0, 10),
         }),
       });
+      if (listingPhotos && listingPhotos.length > 0) {
+        for (const file of Array.from(listingPhotos)) {
+          const fd = new FormData();
+          fd.append("file", file);
+          await apiFetch(`/listings/${created.id}/media/`, { method: "POST", body: fd });
+        }
+      }
       await apiFetch(`/listings/${created.id}/publish/`, { method: "POST" });
       setListingHeadline("");
       setListingDesc("");
-      setToast("Listing created and published to Kampala discovery.");
+      setListingPhotos(null);
+      setToast("Listing and photos published to Kampala discovery.");
     } catch (err) {
       setToast(err instanceof Error ? err.message : "Could not publish listing.");
     }
@@ -412,6 +421,13 @@ export default function WorkspacePage() {
               </select>
               <input required className="tuula-input" placeholder="Listing headline" value={listingHeadline} onChange={(e) => setListingHeadline(e.target.value)} />
               <textarea required rows={2} className="tuula-input" placeholder="Description" value={listingDesc} onChange={(e) => setListingDesc(e.target.value)} />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="tuula-input"
+                onChange={(e) => setListingPhotos(e.target.files)}
+              />
               <button type="submit" className="tuula-btn-primary">
                 Publish Listing
               </button>

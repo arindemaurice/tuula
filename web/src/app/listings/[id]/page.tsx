@@ -2,8 +2,8 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Flag, MapPin, MessageSquare, ShieldAlert } from "lucide-react";
-import { apiFetch, formatUGX, ListingItem } from "@/lib/api";
+import { BadgeCheck, Bookmark, Flag, MapPin, MessageSquare, ShieldAlert } from "lucide-react";
+import { ApiError, apiFetch, formatUGX, ListingItem, mediaUrl } from "@/lib/api";
 
 const REPORT_REASONS = [
   { code: "property-does-not-exist", label: "Property does not exist" },
@@ -21,15 +21,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [listing, setListing] = useState<ListingItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
 
   const [enquiryMsg, setEnquiryMsg] = useState("");
   const [enquiryNotice, setEnquiryNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [reportReason, setReportReason] = useState("property-does-not-exist");
   const [reportDetails, setReportDetails] = useState("");
   const [reportRef, setReportRef] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((d) => setAuthenticated(Boolean(d.authenticated)))
+      .catch(() => setAuthenticated(false));
+
     apiFetch<ListingItem>(`/listings/${id}/`)
       .then(setListing)
       .catch((err) => setError(err instanceof Error ? err.message : "Listing unavailable."))
@@ -47,7 +54,30 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setEnquiryMsg("");
       setEnquiryNotice("Enquiry sent to the authorised advertiser.");
     } catch (err) {
-      setEnquiryNotice(err instanceof Error ? err.message : "Please log in to send an enquiry.");
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthenticated(false);
+        setEnquiryNotice("Please log in or register to send an enquiry.");
+      } else {
+        setEnquiryNotice(err instanceof Error ? err.message : "Could not send enquiry.");
+      }
+    }
+  };
+
+  const handleSaveListing = async () => {
+    setSavedNotice(null);
+    try {
+      await apiFetch("/me/saved-listings/", {
+        method: "POST",
+        body: JSON.stringify({ listing: id }),
+      });
+      setSavedNotice("Saved to your shortlist.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthenticated(false);
+        setSavedNotice("Please log in to save listings.");
+      } else {
+        setSavedNotice(err instanceof Error ? err.message : "Already saved or unavailable.");
+      }
     }
   };
 
@@ -105,9 +135,31 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         }}
       >
         <section className="tuula-card" style={{ padding: 24 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--brand-accent)", textTransform: "uppercase" }}>
-            {listing.property_type.replace("_", " ")}
+          {listing.media.length > 0 && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 18 }}>
+              {listing.media.map((m) => (
+                <img
+                  key={m.id}
+                  src={mediaUrl(m.storage_key)}
+                  alt={m.caption || listing.headline}
+                  style={{ width: "100%", height: 200, objectFit: "cover", borderRadius: 12, border: "1px solid var(--border-subtle)" }}
+                />
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--brand-accent)", textTransform: "uppercase" }}>
+              {listing.property_type.replace("_", " ")}
+            </div>
+            <button type="button" onClick={handleSaveListing} className="tuula-btn-secondary" style={{ minHeight: 36, padding: "0 12px" }}>
+              <Bookmark size={15} /> Save
+            </button>
           </div>
+          {savedNotice && (
+            <div style={{ fontSize: 12, marginTop: 8, color: "var(--brand-primary)", fontWeight: 600 }}>{savedNotice}</div>
+          )}
+
           <h1 style={{ margin: "6px 0 8px", fontSize: 26 }}>{listing.headline}</h1>
           <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)", fontSize: 14 }}>
             <MapPin size={16} />
@@ -184,19 +236,35 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 {enquiryNotice}
               </div>
             )}
-            <form onSubmit={sendEnquiry} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <textarea
-                required
-                rows={3}
-                className="tuula-input"
-                placeholder="Ask about water, security, or schedule a viewing..."
-                value={enquiryMsg}
-                onChange={(e) => setEnquiryMsg(e.target.value)}
-              />
-              <button type="submit" className="tuula-btn-primary">
-                Send Enquiry
-              </button>
-            </form>
+            {!authenticated ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
+                  Sign in or create a free Tuula account to message {advertiser.display_name} and keep your contact details private.
+                </p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <Link href="/login" className="tuula-btn-primary" style={{ flex: 1 }}>
+                    Log in
+                  </Link>
+                  <Link href="/register" className="tuula-btn-secondary" style={{ flex: 1 }}>
+                    Register
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={sendEnquiry} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <textarea
+                  required
+                  rows={3}
+                  className="tuula-input"
+                  placeholder="Ask about water, security, photos, or schedule a viewing..."
+                  value={enquiryMsg}
+                  onChange={(e) => setEnquiryMsg(e.target.value)}
+                />
+                <button type="submit" className="tuula-btn-primary">
+                  Send Enquiry
+                </button>
+              </form>
+            )}
           </div>
 
           {/* Trust & Safety Report Listing */}
