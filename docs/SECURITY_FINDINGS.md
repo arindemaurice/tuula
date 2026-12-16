@@ -1,8 +1,14 @@
 # Tuula Security Findings
 
-**Last updated:** 2026-12-16 (Stage 18 Audit)
+**Last updated:** 2026-12-16 (Pentest & Hardening Pass)
 
 | Finding ID | Severity | Component | Description | Evidence / Retest | Status |
 |---|---|---|---|---|---|
-| `SEC-001` | High | `web/` (`postcss` via `next@15.5.31`) | `npm audit --omit=dev` reported 2 advisories in `postcss <= 8.5.22` (GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, etc.). | Upgraded to `next@16.5.2`; re-ran `npm audit --omit=dev` (`found 0 vulnerabilities`) and `tsc --noEmit && next build` (passed). | **Resolved** |
-| `SEC-002` | Info | `backend/` (`drf_spectacular.W001`) | `manage.py check --deploy` reported 2 schema enum naming notices (`UnitTypeEnum`, `Channel17fEnum`) and **0** Django `security.W*` warnings under `DJANGO_ENV=production`. | Verified via `DJANGO_ENV=production manage.py check --deploy`. | **Accepted (Non-Security)** |
+| `SEC-001` | High | `web/` (`postcss` via `next@15.5.31`) | `npm audit --omit=dev` reported 2 advisories in `postcss <= 8.5.22`. | Upgraded to `next@16.5.2`; re-ran `npm audit --omit=dev` (`0 vulnerabilities`). | **Resolved** |
+| `SEC-002` | Info | `backend/` (`drf_spectacular.W001`) | 2 schema enum naming notices (`UnitTypeEnum`, `Channel17fEnum`); 0 Django `security.W*` warnings. | Verified via `DJANGO_ENV=production manage.py check --deploy`. | **Accepted (Non-Security)** |
+| `SEC-003` | High | `backend/` (`organisations/services.py`, `properties`, `enquiries`, `tenancies`, `finance`) | **Vertical Privilege Escalation:** `user_can_access_property` only checked grant/membership existence, allowing scoped `agent`/`caretaker` users to record/reverse payments, decide applications, activate tenancies, or create/edit properties. | Added `user_has_property_permission()` with `ROLE_DEFAULT_PERMISSIONS` + explicit grant checks; verified via `test_pentest_loopholes.py` (`403` enforced). | **Resolved** |
+| `SEC-004` | Medium | `backend/apps/finance/services.py` | **Stale Charge Status on Reversal:** `reverse_payment()` created a negative `FinancialEvent` but left allocated `RentCharge.status` as `paid`. | Re-evaluates affected `RentCharge` statuses on reversal; verified via `test_payment_reversal_reopens_rent_charge_status`. | **Resolved** |
+| `SEC-005` | Medium | `backend/apps/enquiries/views.py`, `tenancies/views.py` | **State-Machine & Input Fuzzing:** Terminal `Viewing`/`Application` states could be re-transitioned; non-integer `rent_amount`/`due_day` caused unhandled `ValueError` (`500`). | Added terminal state guards (`409`) and integer/range validation (`400`); verified in `test_pentest_loopholes.py`. | **Resolved** |
+| `SEC-006` | Medium | `backend/tuula_config/settings.py`, `properties/views.py` | `DEBUG` defaulted to `True` even when `DJANGO_ENV` was non-local; `AdvertiserPublicProfileView` returned `200` for suspended users. | `DEBUG` now defaults to `False` when `DJANGO_ENV != "local"`; suspended profiles return `404`. | **Resolved** |
+| `SEC-007` | Medium | `web/src/lib/api.ts` | Web client stores JWT access/refresh tokens in `localStorage` rather than HttpOnly SameSite cookies via a Next.js BFF route. | Documented; BFF cookie proxy needed before production pilot. | **Open** |
+| `SEC-008` | Medium | `backend/apps/accounts/` | `TokenRefreshView` uses default `simplejwt` check (`is_active`) rather than also checking `user.status == "active"`; password reset & session list/revoke endpoints not yet wired. | Documented; to be implemented before pilot. | **Open** |

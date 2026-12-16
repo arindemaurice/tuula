@@ -127,6 +127,24 @@ def reverse_payment(*, payment: Payment, actor, reason: str) -> FinancialEvent:
         actor=actor,
     )
 
+    # Re-evaluate RentCharge statuses affected by the reversed payment's allocations
+    affected_charge_ids = list(original_event.allocations.values_list("rent_charge_id", flat=True))
+    for charge in RentCharge.objects.select_for_update().filter(id__in=affected_charge_ids):
+        # Sum allocations whose FinancialEvent has NOT been reversed
+        active_allocated = (
+            charge.allocations.filter(
+                financial_event__linked_events__isnull=True,
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+        if active_allocated >= charge.amount:
+            charge.status = RentCharge.Status.PAID
+        elif active_allocated > 0:
+            charge.status = RentCharge.Status.PARTIAL
+        else:
+            charge.status = RentCharge.Status.PENDING
+        charge.save(update_fields=["status", "updated_at"])
+
     AuditEvent.objects.create(
         actor=actor,
         action="payment.reversed",
