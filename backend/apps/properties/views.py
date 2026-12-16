@@ -1,0 +1,250 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, permissions, status
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import User
+from apps.common.storage import sanitize_and_store_public_image
+from apps.operations.models import AuditEvent
+from apps.organisations.models import OrganisationMembership
+from apps.organisations.services import get_accessible_properties, user_can_access_property
+from apps.properties.models import Listing, ListingMedia, ListingStatusEvent, Property, SavedListing, Unit
+from apps.properties.serializers import (
+    ListingMediaSerializer,
+    ListingPublicSerializer,
+    ListingWriteSerializer,
+    PropertySerializer,
+    SavedListingSerializer,
+    UnitSerializer,
+)
+
+
+class PropertyListCreateView(generics.ListCreateAPIView):
+    serializer_class = PropertySerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Property.objects.none()
+        return get_accessible_properties(self.request.user)
+
+    def perform_create(self, serializer):
+        org = serializer.validated_data["organisation"]
+        is_member = OrganisationMembership.objects.filter(
+            user=self.request.user,
+            organisation=org,
+            status=OrganisationMembership.Status.ACTIVE,
+        ).exists()
+        if not is_member:
+            raise PermissionDenied("You are not an active member of this organisation.")
+        prop = serializer.save(created_by=self.request.user)
+        AuditEvent.objects.create(
+            actor=self.request.user,
+            action="property.created",
+            resource_type="property",
+            resource_id=str(prop.id),
+            organisation_id=org.id,
+        )
+
+
+class PropertyDetailView(generics.RetrieveUpdateAPIView):
+    serializer_class = PropertySerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Property.objects.none()
+        return get_accessible_properties(self.request.user)
+
+
+class PropertyUnitsView(generics.ListCreateAPIView):
+    serializer_class = UnitSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Unit.objects.none()
+        prop = get_object_or_404(get_accessible_properties(self.request.user), id=self.kwargs["pk"])
+        return Unit.objects.filter(property=prop)
+
+    def perform_create(self, serializer):
+        prop = get_object_or_404(get_accessible_properties(self.request.user), id=self.kwargs["pk"])
+        try:
+            serializer.save(property=prop)
+        except IntegrityError:
+            raise ValidationError({"unit_code": "Unit code already exists on this property."})
+
+
+class PublicListingSearchView(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = ListingPublicSerializer
+
+    def get_queryset(self):
+        qs = (
+            Listing.objects.filter(status=Listing.Status.PUBLISHED)
+            .select_related("unit__property", "advertiser_user__profile")
+            .prefetch_related("media")
+            .order_by("-published_at", "-created_at")
+        )
+        params = self.request.query_params
+        if district := params.get("district"):
+            qs = qs.filter(unit__property__district__iexact=district.strip())
+        if neighbourhood := params.get("neighbourhood"):
+            qs = qs.filter(unit__property__neighbourhood__icontains=neighbourhood.strip())
+        if ptype := params.get("property_type"):
+            qs = qs.filter(unit__unit_type=ptype.strip())
+        if min_rent := params.get("min_rent"):
+            if min_rent.isdigit():
+                qs = qs.filter(rent_amount__gte=int(min_rent))
+        if max_rent := params.get("max_rent"):
+            if max_rent.isdigit():
+                qs = qs.filter(rent_amount__lte=int(max_rent))
+        if bedrooms := params.get("bedrooms"):
+            if bedrooms.isdigit():
+                qs = qs.filter(unit__bedrooms__gte=int(bedrooms))
+        if q := params.get("q"):
+            q = q.strip()[:80]
+            qs = qs.filter(
+                Q(headline__icontains=q)
+                | Q(description__icontains=q)
+                | Q(unit__property__neighbourhood__icontains=q)
+            )
+        return qs
+
+    def post(self, request, *args, **kwargs):
+        if not request.user or not request.user.is_authenticated:
+            raise PermissionDenied("Authentication required to create a listing.")
+        serializer = ListingWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        unit = serializer.validated_data["unit"]
+        if not user_can_access_property(request.user, unit.property):
+            raise PermissionDenied("You do not have permission to advertise this unit.")
+        listing = serializer.save(
+            advertiser_user=request.user,
+            advertiser_organisation=unit.property.organisation,
+            status=Listing.Status.DRAFT,
+        )
+        return Response(ListingPublicSerializer(listing).data, status=status.HTTP_201_CREATED)
+
+
+class ListingDetailView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(responses={200: ListingPublicSerializer})
+    def get(self, request, pk):
+        listing = get_object_or_404(
+            Listing.objects.select_related("unit__property", "advertiser_user__profile").prefetch_related("media"),
+            id=pk,
+        )
+        if listing.status != Listing.Status.PUBLISHED:
+            if not request.user.is_authenticated or not user_can_access_property(request.user, listing.unit.property):
+                return Response({"detail": "Listing not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(ListingPublicSerializer(listing).data)
+
+
+class ListingPublishView(APIView):
+    @extend_schema(request=None, responses={200: ListingPublicSerializer})
+    @transaction.atomic
+    def post(self, request, pk):
+        listing = get_object_or_404(Listing, id=pk)
+        if not user_can_access_property(request.user, listing.unit.property):
+            raise PermissionDenied("You do not have permission to publish this listing.")
+        if listing.status in (Listing.Status.SUSPENDED, Listing.Status.REJECTED, Listing.Status.REMOVED):
+            return Response(
+                {"detail": "Moderated listings cannot be self-published."}, status=status.HTTP_409_CONFLICT
+            )
+        prev = listing.status
+        listing.status = Listing.Status.PUBLISHED
+        listing.published_at = timezone.now()
+        listing.last_confirmed_at = timezone.now()
+        try:
+            listing.save(update_fields=["status", "published_at", "last_confirmed_at", "updated_at"])
+        except IntegrityError:
+            return Response(
+                {"detail": "This unit already has an active published listing."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        ListingStatusEvent.objects.create(
+            listing=listing,
+            previous_status=prev,
+            new_status=Listing.Status.PUBLISHED,
+            actor=request.user,
+            reason="Published by authorised advertiser.",
+        )
+        return Response(ListingPublicSerializer(listing).data)
+
+
+class ListingMediaUploadView(APIView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(request=dict, responses={201: ListingMediaSerializer})
+    def post(self, request, pk):
+        listing = get_object_or_404(Listing, id=pk)
+        if not user_can_access_property(request.user, listing.unit.property):
+            raise PermissionDenied("You do not have permission to upload media to this listing.")
+        file_obj = request.FILES.get("file")
+        if not file_obj:
+            raise ValidationError({"file": "An image file is required."})
+        try:
+            meta = sanitize_and_store_public_image(file_obj, prefix=f"listings/{listing.id}")
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages[0]})
+        media = ListingMedia.objects.create(
+            listing=listing,
+            storage_key=meta["storage_key"],
+            mime_type=meta["mime_type"],
+            size_bytes=meta["size_bytes"],
+            checksum_sha256=meta["checksum_sha256"],
+            caption=request.data.get("caption", "")[:200],
+            scan_state=ListingMedia.ScanState.CLEAN,
+        )
+        return Response(ListingMediaSerializer(media).data, status=status.HTTP_201_CREATED)
+
+
+class AdvertiserPublicProfileView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(responses={200: dict})
+    def get(self, request, user_id):
+        advertiser = get_object_or_404(User.objects.select_related("profile"), id=user_id)
+        listings = Listing.objects.filter(
+            advertiser_user=advertiser, status=Listing.Status.PUBLISHED
+        ).select_related("unit__property", "advertiser_user__profile")
+        return Response(
+            {
+                "user_id": str(advertiser.id),
+                "display_name": advertiser.profile.display_name,
+                "avatar_key": advertiser.profile.avatar_key,
+                "bio": advertiser.profile.bio,
+                "active_listings_count": listings.count(),
+                "listings": ListingPublicSerializer(listings, many=True).data,
+            }
+        )
+
+
+class SavedListingListCreateView(generics.ListCreateAPIView):
+    serializer_class = SavedListingSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return SavedListing.objects.none()
+        return SavedListing.objects.filter(user=self.request.user).select_related(
+            "listing__unit__property", "listing__advertiser_user__profile"
+        )
+
+    def perform_create(self, serializer):
+        try:
+            serializer.save(user=self.request.user)
+        except IntegrityError:
+            raise ValidationError({"listing": "Listing is already saved."})
+
+
+class SavedListingDeleteView(APIView):
+    @extend_schema(responses={204: None})
+    def delete(self, request, listing_id):
+        SavedListing.objects.filter(user=request.user, listing_id=listing_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

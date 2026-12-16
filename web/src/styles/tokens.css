@@ -1,0 +1,153 @@
+:root {
+  --bg-canvas: #f8f9fa;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f1f4f2;
+  --border-subtle: #dce3df;
+  --border-strong: #b7c4bd;
+  --text-primary: #121c17;
+  --text-secondary: #4a5952;
+  --text-muted: #6b7a73;
+  --brand-primary: #0e6b4e;
+  --brand-primary-hover: #0a543d;
+  --brand-on-primary: #ffffff;
+  --brand-accent: #c85a17;
+  --status-success-bg: #e6f4ee;
+  --status-success-fg: #0d5e43;
+  --status-warning-bg: #fef3e2;
+  --status-warning-fg: #9a5b08;
+  --status-danger-bg: #fdecec;
+  --status-danger-fg: #b42318;
+  --status-info-bg: #e8f2fc;
+  --status-info-fg: #155eef;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0f1412;
+  --bg-surface: #171f1c;
+  --bg-surface-muted: #1f2925;
+  --border-subtle: #2c3a34;
+  --border-strong: #40524a;
+  --text-primary: #f1f5f3;
+  --text-secondary: #a9b8b0;
+  --text-muted: #7f8f87;
+  --brand-primary: #2aa87e;
+  --brand-primary-hover: #3bc093;
+  --brand-on-primary: #091a13;
+  --brand-accent: #e87b35;
+  --status-success-bg: #133326;
+  --status-success-fg: #6ce0b5;
+  --status-warning-bg: #382710;
+  --status-warning-fg: #f7b955;
+  --status-danger-bg: #3b1618;
+  --status-danger-fg: #f98078;
+  --status-info-bg: #13283d;
+  --status-info-fg: #75b3ff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tuula-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.tuula-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(18, 28, 23, 0.06);
+}
+
+.tuula-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 160ms ease;
+}
+
+.tuula-btn-primary:hover {
+  background: var(--brand-primary-hover);
+}
+
+.tuula-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.tuula-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.money-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.skeleton {
+  background: var(--bg-surface-muted);
+  border-radius: 8px;
+  animation: pulse 1.4s ease-in-out infinite;
+}

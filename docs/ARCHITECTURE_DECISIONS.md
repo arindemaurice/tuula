@@ -92,3 +92,27 @@ This register records decisions that affect the system's long-term shape. Decisi
 **Decision:** Model charges, payments, allocations, deposits, reversals and adjustments as distinct auditable records. Derive balances; do not silently overwrite confirmed financial history.  
 **Reason:** Supports partial payments, advance payments, reconciliation and dispute resolution.  
 **Consequence:** Financial service operations must be transactional, idempotent and thoroughly tested.
+
+## ADR-014: Personal workspace for individual landlords (resolves DB Q1)
+
+**Status:** Accepted  
+**Decision:** Individual landlords automatically receive a personal `Organisation` (`type=individual`) so all property, permission, and financial scoping uses one uniform organisation-scoped model.  
+**Reason:** Avoids dual code paths for individual vs corporate landlords while preserving `PropertyParty` for ownership/beneficial records.
+
+## ADR-015: Occupants, rental frequencies, and UGX-first currency (resolves DB Q2–Q4)
+
+**Status:** Accepted  
+**Decision:** Support one primary tenant plus explicit `TenancyOccupant` records per tenancy; support `monthly`, `weekly`, `quarterly`, and `termly` rent frequencies; store integer amounts with explicit ISO `currency` (enforcing `UGX` in the pilot).  
+**Reason:** Fits Ugandan residential, muzigo, and hostel workflows without floating-point rounding errors.
+
+## ADR-016: Portable location indexing before PostGIS (resolves DB Q5)
+
+**Status:** Accepted  
+**Decision:** Use indexed `district`, `neighbourhood`, and decimal `latitude`/`longitude` fields in the initial schema rather than requiring PostGIS.  
+**Reason:** Ensures portability across all PostgreSQL tiers and local/CI environments.
+
+## ADR-017: Authentication mechanism for web and native clients
+
+**Status:** Accepted  
+**Decision:** Use `djangorestframework-simplejwt` with short-lived access tokens and rotating/blacklisted refresh tokens for API/Flutter clients, paired with HttpOnly SameSite cookies via the Next.js server/BFF layer for browser sessions.  
+**Reason:** One Django user directory serves all clients securely without duplicating auth providers.

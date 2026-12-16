@@ -1,0 +1,39 @@
+# Tuula Work Log
+
+## 2026-12-16 — Stages 17–19: Integration, Security Audit & Deployment Readiness
+- Added `seed_demo` management command (`apps/common/management/commands/seed_demo.py`) for synthetic Kampala demo data.
+- Verified live Django HTTP server responses (`200 OK` on `/api/v1/health/live/` and `/api/v1/listings/`).
+- Added Stage 18 security tests (`test_stage18_security_audit.py`: SQLi/XSS handling + auth `429` rate limiting); verified `18/18` pytest passing, `pip check` clean, and `DJANGO_ENV=production manage.py check --deploy` with 0 security warnings.
+- Resolved `SEC-001` (`postcss` high-severity advisory) by upgrading `next` to `16.5.2`; re-verified `npm audit --omit=dev` (`0 vulnerabilities`), `tsc --noEmit`, and `next build`.
+- Added `.github/workflows/ci.yml`, `backend/Dockerfile`, and `docker-compose.yml`.
+
+## 2026-12-16 — Stage 16: Next.js Website & Flutter Mobile/Windows Clients
+- Built `web/` (Next.js 15 + TypeScript) with design tokens (`tokens.css` light/dark mode), typed `/api/v1/` client, Kampala Discovery (`/`), Property Detail + Advertiser Identity Panel + Enquiry + Trust & Safety Report (`/listings/[id]`), Auth (`/login`, `/register`), and Landlord/Tenant Workspace (`/workspace`).
+- Verified `web/`: `tsc --noEmit` (0 errors) and `next build` (all routes built).
+- Built `mobile/` (Flutter 3.50.1 / Dart 3.14.0) with `TuulaApiClient`, `ListingModel`, `DiscoveryScreen`, and adaptive `NavigationBar`/`NavigationRail`.
+- Verified `mobile/`: `flutter pub get` and `flutter test` (`1/1` passed).
+
+## 2026-12-16 — Stages 10–15: Viewings, Applications, Tenancies, Finance, Maintenance, Notifications & Analytics
+- Implemented `/api/v1/` endpoints for Viewings (conflict prevention), Applications + Private Document upload, Tenancy activation (`activate_tenancy` + `parse_date`), Versioned Agreements, Rent Charges, Idempotent Manual Payments + Reversals + Ordinary non-EFRIS Receipts, Property Expenses, Maintenance Requests, Notifications, and Role-Scoped Landlord Analytics.
+- Verified `16/16` pytest tests passing across the full backend lifecycle and cross-tenant isolation.
+
+## 2026-12-16 — Stages 07–09: Properties, Listings, Discovery, Enquiries & Trust & Safety
+- Implemented `/api/v1/properties/`, `/properties/<id>/units/`, `/listings/` (public search/filter + advertiser identity strip), `/listings/<id>/publish/`, `/listings/<id>/media/`, `/advertisers/<id>/`, `/me/saved-listings/`, and `/listings/<id>/enquiries/`.
+- Implemented Trust & Safety reporting (`/listings/<id>/reports/` with `property-does-not-exist` and listing snapshots), moderator queue (`/admin/reports/`), and decision/audit actions (`/admin/moderation/<case_id>/decide/`).
+- Verified `15/15` pytest tests passing and `drf-spectacular --validate` with 0 errors.
+
+## 2026-12-16 — Stages 04–06: Backend Foundation, Security & Unified Identity
+- Implemented `/api/v1/` endpoints for registration (email/Ugandan phone + personal workspace), login, JWT refresh rotation, logout blacklisting, `/me/` profile & workspaces, contact verification (SHA-256 hashed codes), and organisation/member management.
+- Implemented `sanitize_and_store_public_image` (Pillow magic-byte validation + EXIF/GPS stripping) and `store_private_document`.
+- Validated OpenAPI schema with `drf-spectacular --validate` (0 warnings/errors).
+- Verified 13/13 pytest tests passing across data integrity, auth, organisation isolation, mass-assignment protection, and security headers.
+
+## 2026-12-16 — Stage 03: Database and Data Integrity
+- Added `.gitignore`, `backend/requirements.txt`, `backend/.env.example`, `docs/DATABASE_ERD.md`, and `backend/pytest.ini`.
+- Initialized Django 5.2.3 + DRF 3.16.0 modular monolith under `backend/` (`tuula_config` + `apps.common`, `accounts`, `organisations`, `properties`, `enquiries`, `tenancies`, `finance`, `operations`).
+- Implemented canonical UUID models, integer-UGX constraints, partial unique published-listing-per-unit constraint, and initial migrations.
+- Implemented `get_accessible_properties`, `activate_tenancy` (transactional overlap guard), `record_manual_payment` (idempotent + FIFO allocation + ordinary receipt), `reverse_payment`, and `compute_tenancy_balance`.
+- Verified `manage.py migrate`, `manage.py makemigrations --check --dry-run`, and `pytest` (`4 passed`).
+
+## 2026-12-16 — Stages 00–02: Audit, Requirements, UI/UX & Doc Consolidation
+- Audited repository, created canonical `docs/UI_UX_GUIDELINES.md`, `docs/TESTING_STRATEGY.md`, `docs/RELEASE_NOTES.md`, `docs/ROLE_PERMISSION_MATRIX.md`, `docs/USER_JOURNEYS.md`, and consolidated duplicate markdown files.
