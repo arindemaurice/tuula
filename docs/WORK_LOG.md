@@ -1,5 +1,10 @@
 # Tuula Work Log
 
+## 2026-12-16 — Staging PostgreSQL 16 Provisioned & Verified (Stage 19)
+- Created Neon PostgreSQL 16 staging project `tuula-staging` (`cool-frost-37836692`, `aws-eu-central-1`).
+- Applied all Django migrations (`58` PostgreSQL tables) and ran `seed_demo` cleanly against PostgreSQL 16.
+- Verified backup snapshot `snap-square-bread-bhpi89mj` (`tuula-staging-baseline-2026-12-16`) and queried seeded Kampala listing via `run_sql`.
+
 ## 2026-12-16 — Phase 4: Remaining Backend Domain APIs
 - Implemented listing lifecycle endpoints (`pause`, `mark-unavailable`, `confirm-availability`), `PropertyManagementGrant` issue/revoke, private `Agreement` download (`403`/`200` + audit), `Inspection` create/list, `Tenancy` `renew` & `terminate` (with `DepositRecord` settlement & unit vacancy sync), and active session list/revoke (`/auth/sessions/`).
 - Verified `24/24` backend `pytest` tests passing and `drf-spectacular --validate` with `0` errors.
