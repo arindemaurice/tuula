@@ -1,0 +1,54 @@
+name: Tuula CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "stage/**"]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Check migrations and OpenAPI schema
+        working-directory: backend
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py spectacular --validate --file /dev/null
+      - name: Run pytest suite
+        working-directory: backend
+        run: pytest
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install, typecheck, and build Next.js
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test

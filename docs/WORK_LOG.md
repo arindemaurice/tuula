@@ -1,5 +1,12 @@
 # Tuula Work Log
 
+## 2026-12-16 — Stages 17–19: Integration, Security Audit & Deployment Readiness
+- Added `seed_demo` management command (`apps/common/management/commands/seed_demo.py`) for synthetic Kampala demo data.
+- Verified live Django HTTP server responses (`200 OK` on `/api/v1/health/live/` and `/api/v1/listings/`).
+- Added Stage 18 security tests (`test_stage18_security_audit.py`: SQLi/XSS handling + auth `429` rate limiting); verified `18/18` pytest passing, `pip check` clean, and `DJANGO_ENV=production manage.py check --deploy` with 0 security warnings.
+- Resolved `SEC-001` (`postcss` high-severity advisory) by upgrading `next` to `16.5.2`; re-verified `npm audit --omit=dev` (`0 vulnerabilities`), `tsc --noEmit`, and `next build`.
+- Added `.github/workflows/ci.yml`, `backend/Dockerfile`, and `docker-compose.yml`.
+
 ## 2026-12-16 — Stage 16: Next.js Website & Flutter Mobile/Windows Clients
 - Built `web/` (Next.js 15 + TypeScript) with design tokens (`tokens.css` light/dark mode), typed `/api/v1/` client, Kampala Discovery (`/`), Property Detail + Advertiser Identity Panel + Enquiry + Trust & Safety Report (`/listings/[id]`), Auth (`/login`, `/register`), and Landlord/Tenant Workspace (`/workspace`).
 - Verified `web/`: `tsc --noEmit` (0 errors) and `next build` (all routes built).

@@ -13,3 +13,6 @@
 | 10–15 | Lifecycle, Finance, Ops & Analytics | `.\.venv\Scripts\pytest.exe` | Passed (`16 passed in 19.78s`) | Viewings, private app docs, tenancy overlap/activation, versioned agreements, partial UGX payments + receipts + reversals, maintenance, expenses, scoped analytics |
 | 16 (Web) | Next.js TypeScript Website | `npm.cmd run typecheck` & `npm.cmd run build` | Passed | 0 TypeScript errors; all 5 App Router routes compiled |
 | 16 (Flutter) | Flutter Mobile & Desktop Client | `flutter test` | Passed (`1/1`) | Widget navigation & title test passed (`flutter analyze` had 0 errors, 2 `material.dart` deprecation infos) |
+| 17 | Live HTTP Integration | `runserver` + `Invoke-WebRequest` (`/health/live/`, `/listings/`) | Passed (`200 OK`) | Live API returns seeded Kampala listing with advertiser identity strip |
+| 18 | Security & Dependency Audit | `pytest`, `check --deploy`, `pip check`, `npm audit --omit=dev` | Passed (`18/18`, `0 vulns`) | SQLi/XSS/rate-limit `429` tests pass; `0` Django security warnings; `next@16.5.2` resolved `SEC-001` |
+| 19 (Web) | Next.js 16.5.2 Build | `npm.cmd run typecheck && npm.cmd run build` | Passed | 0 TypeScript errors; all routes compiled after security upgrade |
