@@ -1,5 +1,11 @@
 # Tuula Work Log
 
+## 2026-12-16 — Stage 20 Readiness: S3 Storage Adapter, Web Dockerfile & Operations Runbook
+- Added S3-compatible object storage adapter (`STORAGE_BACKEND=s3`) in `backend/apps/common/storage.py` and updated `backend/.env.example`.
+- Added `web/Dockerfile` and wired `web` service into `docker-compose.yml`.
+- Added `docs/OPERATIONS_RUNBOOK.md` (pilot monitoring checklist, SEV-1/2/3 incident workflow, backup/restore & rollback procedures).
+- Re-verified `24/24` backend `pytest` passing.
+
 ## 2026-12-16 — Staging PostgreSQL 16 Provisioned & Verified (Stage 19)
 - Created Neon PostgreSQL 16 staging project `tuula-staging` (`cool-frost-37836692`, `aws-eu-central-1`).
 - Applied all Django migrations (`58` PostgreSQL tables) and ran `seed_demo` cleanly against PostgreSQL 16.
