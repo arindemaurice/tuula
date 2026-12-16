@@ -1,49 +1,67 @@
-# Render Blueprint for Tuula (Free tier for staging/demo; upgrade to Starter for always-on production)
-# Database: Use external Neon PostgreSQL (DATABASE_URL) — do NOT use Render Free Postgres (expires in 30 days).
+
+# Tuula - Render staging deployment
+# Django REST API + Next.js web application
+# PostgreSQL is hosted externally on Neon.
 
 services:
+  # Backend API
   - type: web
     name: tuula-api
     runtime: python
     plan: free
     rootDir: backend
+
     buildCommand: pip install -r requirements.txt gunicorn==23.0.0 && python manage.py collectstatic --noinput && python manage.py migrate
+
     startCommand: gunicorn tuula_config.wsgi:application --bind 0.0.0.0:$PORT --workers 2
+
     healthCheckPath: /api/v1/health/live/
+
     envVars:
       - key: PYTHON_VERSION
         value: "3.13.3"
+
       - key: DJANGO_ENV
         value: staging
+
       - key: DJANGO_DEBUG
         value: "False"
+
       - key: DJANGO_SECRET_KEY
         generateValue: true
+
       - key: DJANGO_ALLOWED_HOSTS
-        value: .onrender.com
+        value: ".onrender.com"
+
       - key: DATABASE_URL
         sync: false
+
       - key: CORS_ALLOWED_ORIGINS
-        value: https://tuula-web.onrender.com
+        value: "https://tuula-web.onrender.com"
+
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://tuula-web.onrender.com
+        value: "https://tuula-web.onrender.com"
+
       - key: STORAGE_BACKEND
         value: local
 
+  # Frontend website
   - type: web
     name: tuula-web
     runtime: node
     plan: free
     rootDir: web
+
     buildCommand: npm ci && npm run build
+
     startCommand: npm run start
+
     envVars:
       - key: NODE_ENV
         value: production
-    - key: API_BASE_URL
-        value: https://tuula-api.onrender.com/api/v1
-          type: web
-          name: tuula-api
-          property: url
+
+      - key: API_BASE_URL
+        value: "https://tuula-api.onrender.com/api/v1"
+
       - key: NEXT_PUBLIC_API_BASE_URL
-        value: https://tuula-api.onrender.com/api/v1
+        value: "https://tuula-api.onrender.com/api/v1"
