@@ -1,5 +1,11 @@
 # Tuula Work Log
 
+## 2026-12-16 — Stage 16: Next.js Website & Flutter Mobile/Windows Clients
+- Built `web/` (Next.js 15 + TypeScript) with design tokens (`tokens.css` light/dark mode), typed `/api/v1/` client, Kampala Discovery (`/`), Property Detail + Advertiser Identity Panel + Enquiry + Trust & Safety Report (`/listings/[id]`), Auth (`/login`, `/register`), and Landlord/Tenant Workspace (`/workspace`).
+- Verified `web/`: `tsc --noEmit` (0 errors) and `next build` (all routes built).
+- Built `mobile/` (Flutter 3.50.1 / Dart 3.14.0) with `TuulaApiClient`, `ListingModel`, `DiscoveryScreen`, and adaptive `NavigationBar`/`NavigationRail`.
+- Verified `mobile/`: `flutter pub get` and `flutter test` (`1/1` passed).
+
 ## 2026-12-16 — Stages 10–15: Viewings, Applications, Tenancies, Finance, Maintenance, Notifications & Analytics
 - Implemented `/api/v1/` endpoints for Viewings (conflict prevention), Applications + Private Document upload, Tenancy activation (`activate_tenancy` + `parse_date`), Versioned Agreements, Rent Charges, Idempotent Manual Payments + Reversals + Ordinary non-EFRIS Receipts, Property Expenses, Maintenance Requests, Notifications, and Role-Scoped Landlord Analytics.
 - Verified `16/16` pytest tests passing across the full backend lifecycle and cross-tenant isolation.

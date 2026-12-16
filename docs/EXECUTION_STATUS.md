@@ -20,7 +20,7 @@
 | 13 | Maintenance and property operations | PASSED |
 | 14 | Notifications and communication | PASSED |
 | 15 | Analytics and administration | PASSED |
-| 16 | Flutter Android, iOS and Windows applications | IN PROGRESS |
+| 16 | Flutter Android, iOS and Windows applications | PASSED WITH DOCUMENTED EXCEPTIONS |
 | 17 | Integration, performance and accessibility | NOT STARTED |
 | 18 | Full cybersecurity and quality audit | NOT STARTED |
 | 19 | Deployment and production readiness | NOT STARTED |
@@ -30,12 +30,15 @@
 
 ## Current Session State
 
-- **Current stage:** Frontend Website (`web/`, Next.js + TypeScript) & Stage 16 Flutter (`mobile/`)
-- **Current task:** Scaffold and build Next.js TypeScript web application (`web/`) connected to `/api/v1/`
-- **Completed tasks:** Stages 00–15 (`16/16` pytest passing; OpenAPI schema clean with 0 errors)
+- **Current stage:** 17 — Integration, performance and accessibility (Next)
+- **Current task:** Ready for Stage 17 E2E/load/a11y testing, Stage 18 security audit, Stage 19 CI/CD & PostgreSQL deployment
+- **Completed tasks:**
+  - Backend modular monolith (`backend/`): Stages 03–15 implemented, OpenAPI validated (0 errors), `16/16` pytest passing.
+  - Website (`web/`): Next.js 15 + TypeScript app connected to `/api/v1/` (Discovery + Advertiser Identity Panel, Detail + Enquiry + Report Listing, Login/Register, Landlord/Tenant Workspace), `tsc --noEmit` + `next build` passing.
+  - Flutter (`mobile/`): Shared Dart client connected to `/api/v1/` (`TuulaApiClient`, `DiscoveryScreen`, responsive `NavigationBar`/`NavigationRail`), `flutter pub get` + `flutter test` passing. (Exception: iOS release signing/build requires macOS/Xcode; native Android/Windows release builds pending Stage 17/19.)
 - **Failed tests:** None
-- **Open issues:** `ENV-001` (no Docker), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` sandbox access)
+- **Open issues:** `ENV-001` (no Docker), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` requires unsandboxed execution)
 - **Security findings:** None
-- **Last verified commit:** Pending commit on `stage/10-15-rental-operations`
-- **Last successful test:** `pytest` Stages 03–15 (`16 passed in 19.78s`)
-- **Exact next task:** Build Next.js website (`web/`) with real `/api/v1/` integration, Property Discovery + Advertiser Identity Panel, Auth, and Landlord/Tenant Dashboard, then build Flutter (`mobile/`).
+- **Last verified commit:** Pending commit on `stage/16-web-and-flutter-clients`
+- **Last successful test:** `pytest` (`16 passed`), `tsc --noEmit` + `next build`, `flutter test` (`All tests passed!`)
+- **Exact next task:** Run Stage 17 cross-client integration/accessibility/load tests, Stage 18 security audit (`pip-audit`, `npm audit`, `check --deploy`), and Stage 19 GitHub Actions CI + PostgreSQL staging deployment.
