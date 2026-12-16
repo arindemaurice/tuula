@@ -7,8 +7,8 @@
 | 00 | Repository audit and documentation consolidation | PASSED |
 | 01 | Product requirements and acceptance criteria | PASSED |
 | 02 | UI/UX and design system | PASSED |
-| 03 | Database and data integrity | IN PROGRESS |
-| 04 | Backend and API foundation | NOT STARTED |
+| 03 | Database and data integrity | PASSED |
+| 04 | Backend and API foundation | IN PROGRESS |
 | 05 | Security foundation | NOT STARTED |
 | 06 | Account and identity | NOT STARTED |
 | 07 | Property and listing management | NOT STARTED |
@@ -30,12 +30,12 @@
 
 ## Current Session State
 
-- **Current stage:** 03 — Database and data integrity
-- **Current task:** Initialize `.gitignore`, Django modular monolith under `backend/`, canonical models, and migrations
-- **Completed tasks:** Stage 00 (repo audit & doc consolidation), Stage 01 (requirements, role matrix, user journeys), Stage 02 (UI/UX guidelines)
+- **Current stage:** 04 — Backend and API foundation
+- **Current task:** Implement DRF `/api/v1/` endpoints (auth, profile, organisations, memberships, properties, units, listings, OpenAPI schema) and API tests
+- **Completed tasks:** Stages 00, 01, 02, 03 (`.gitignore`, Django modular monolith, 8 domain apps, migrations, `activate_tenancy`, `record_manual_payment`, `reverse_payment`, `get_accessible_properties`, 4/4 pytest passing)
 - **Failed tests:** None
-- **Open issues:** `ENV-001` (no Docker), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` sandbox access), `REPO-001` (`.gitignore` being added now)
+- **Open issues:** `ENV-001` (no Docker), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` sandbox access)
 - **Security findings:** None
-- **Last verified commit:** `9d998f5` (`stage/02-ui-ux`)
-- **Last successful test:** Documentation consolidation & Stage 00–02 verification
-- **Exact next task:** Create `.gitignore`, `backend/` Django project + apps, `docs/DATABASE_ERD.md`, models, migrations, and run Stage 03 database/isolation/financial tests.
+- **Last verified commit:** Pending Stage 03 commit on `stage/03-database`
+- **Last successful test:** `pytest` Stage 03 data integrity suite (`4 passed in 9.97s`)
+- **Exact next task:** Build Stage 04 REST API endpoints, permissions, OpenAPI export, and API integration tests on `stage/04-backend-foundation`.

@@ -1,0 +1,1 @@
+# Tuula Django configuration package
