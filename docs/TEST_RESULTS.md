@@ -8,3 +8,4 @@
 | 01 | Requirements & Traceability | Manual specification cross-check | Passed | Role matrix, journeys, and ADRs aligned |
 | 02 | UI/UX Guidelines | Manual design & state check | Passed | Light/dark tokens, WCAG AA, advertiser identity strip |
 | 03 | Database & Data Integrity | `.\.venv\Scripts\pytest.exe` + `makemigrations --check --dry-run` | Passed (`4 passed in 9.97s`) | Phone norm, unique/partial-unique constraints, org/property isolation, tenancy overlap, partial payment + idempotency + reversal |
+| 04–06 | API Foundation, Security & Identity | `.\.venv\Scripts\pytest.exe` + `manage.py spectacular --validate` | Passed (`13 passed in 17.61s`) | Health, OpenAPI schema, register/login/logout/refresh, hashed OTPs, org IDOR & vertical privilege checks, EXIF-stripped uploads, mass-assignment & headers |

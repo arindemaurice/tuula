@@ -1,5 +1,11 @@
 # Tuula Work Log
 
+## 2026-12-16 — Stages 04–06: Backend Foundation, Security & Unified Identity
+- Implemented `/api/v1/` endpoints for registration (email/Ugandan phone + personal workspace), login, JWT refresh rotation, logout blacklisting, `/me/` profile & workspaces, contact verification (SHA-256 hashed codes), and organisation/member management.
+- Implemented `sanitize_and_store_public_image` (Pillow magic-byte validation + EXIF/GPS stripping) and `store_private_document`.
+- Validated OpenAPI schema with `drf-spectacular --validate` (0 warnings/errors).
+- Verified 13/13 pytest tests passing across data integrity, auth, organisation isolation, mass-assignment protection, and security headers.
+
 ## 2026-12-16 — Stage 03: Database and Data Integrity
 - Added `.gitignore`, `backend/requirements.txt`, `backend/.env.example`, `docs/DATABASE_ERD.md`, and `backend/pytest.ini`.
 - Initialized Django 5.2.3 + DRF 3.16.0 modular monolith under `backend/` (`tuula_config` + `apps.common`, `accounts`, `organisations`, `properties`, `enquiries`, `tenancies`, `finance`, `operations`).

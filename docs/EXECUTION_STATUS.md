@@ -8,11 +8,11 @@
 | 01 | Product requirements and acceptance criteria | PASSED |
 | 02 | UI/UX and design system | PASSED |
 | 03 | Database and data integrity | PASSED |
-| 04 | Backend and API foundation | IN PROGRESS |
-| 05 | Security foundation | NOT STARTED |
-| 06 | Account and identity | NOT STARTED |
-| 07 | Property and listing management | NOT STARTED |
-| 08 | Property discovery and enquiries | NOT STARTED |
+| 04 | Backend and API foundation | PASSED |
+| 05 | Security foundation | PASSED |
+| 06 | Account and identity | PASSED |
+| 07 | Property and listing management | IN PROGRESS |
+| 08 | Property discovery and enquiries | IN PROGRESS |
 | 09 | Tuula Trust & Safety | NOT STARTED |
 | 10 | Viewings and rental applications | NOT STARTED |
 | 11 | Tenancy and agreements | NOT STARTED |
@@ -30,12 +30,12 @@
 
 ## Current Session State
 
-- **Current stage:** 04 — Backend and API foundation
-- **Current task:** Implement DRF `/api/v1/` endpoints (auth, profile, organisations, memberships, properties, units, listings, OpenAPI schema) and API tests
-- **Completed tasks:** Stages 00, 01, 02, 03 (`.gitignore`, Django modular monolith, 8 domain apps, migrations, `activate_tenancy`, `record_manual_payment`, `reverse_payment`, `get_accessible_properties`, 4/4 pytest passing)
+- **Current stage:** 07–08 — Property & listing management, discovery & enquiries
+- **Current task:** Implement Properties, Units, Listings, Media upload, Public Search/Discovery (with Advertiser Identity Panel), Saved Listings, and Enquiries APIs
+- **Completed tasks:** Stages 00–06 (Audit, Requirements, UI/UX, DB/Migrations, DRF Foundation, Security Controls, Unified Identity/Auth/Organisations; 13/13 pytest passing; OpenAPI schema clean)
 - **Failed tests:** None
 - **Open issues:** `ENV-001` (no Docker), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` sandbox access)
 - **Security findings:** None
-- **Last verified commit:** Pending Stage 03 commit on `stage/03-database`
-- **Last successful test:** `pytest` Stage 03 data integrity suite (`4 passed in 9.97s`)
-- **Exact next task:** Build Stage 04 REST API endpoints, permissions, OpenAPI export, and API integration tests on `stage/04-backend-foundation`.
+- **Last verified commit:** Pending commit on `stage/04-backend-foundation`
+- **Last successful test:** `pytest` Stages 03–06 (`13 passed in 17.61s`) + `spectacular --validate`
+- **Exact next task:** Implement Stages 07–09 backend APIs & tests, then initialize the Next.js TypeScript website (`web/`) and Flutter app (`mobile/`).
