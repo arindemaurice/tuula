@@ -1,5 +1,9 @@
 # Tuula Work Log
 
+## 2026-12-16 — Stages 10–15: Viewings, Applications, Tenancies, Finance, Maintenance, Notifications & Analytics
+- Implemented `/api/v1/` endpoints for Viewings (conflict prevention), Applications + Private Document upload, Tenancy activation (`activate_tenancy` + `parse_date`), Versioned Agreements, Rent Charges, Idempotent Manual Payments + Reversals + Ordinary non-EFRIS Receipts, Property Expenses, Maintenance Requests, Notifications, and Role-Scoped Landlord Analytics.
+- Verified `16/16` pytest tests passing across the full backend lifecycle and cross-tenant isolation.
+
 ## 2026-12-16 — Stages 07–09: Properties, Listings, Discovery, Enquiries & Trust & Safety
 - Implemented `/api/v1/properties/`, `/properties/<id>/units/`, `/listings/` (public search/filter + advertiser identity strip), `/listings/<id>/publish/`, `/listings/<id>/media/`, `/advertisers/<id>/`, `/me/saved-listings/`, and `/listings/<id>/enquiries/`.
 - Implemented Trust & Safety reporting (`/listings/<id>/reports/` with `property-does-not-exist` and listing snapshots), moderator queue (`/admin/reports/`), and decision/audit actions (`/admin/moderation/<case_id>/decide/`).

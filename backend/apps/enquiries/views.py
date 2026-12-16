@@ -1,16 +1,57 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, status
+from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.enquiries.models import Enquiry, EnquiryMessage
+from apps.common.storage import store_private_document
+from apps.enquiries.models import Application, ApplicationDocument, Enquiry, EnquiryMessage, Viewing
 from apps.enquiries.serializers import EnquiryMessageSerializer, EnquirySerializer
+from apps.operations.models import AuditEvent, Notification
 from apps.organisations.services import get_accessible_properties
 from apps.properties.models import Listing
+
+
+class ViewingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Viewing
+        fields = ["id", "listing", "enquiry", "requester", "proposed_at", "confirmed_at", "status", "outcome_notes", "created_at"]
+        read_only_fields = ["id", "listing", "requester", "confirmed_at", "status", "created_at"]
+
+
+class ApplicationDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ApplicationDocument
+        fields = ["id", "document_type", "storage_key", "mime_type", "size_bytes", "created_at"]
+        read_only_fields = ["id", "storage_key", "mime_type", "size_bytes", "created_at"]
+
+
+class ApplicationSerializer(serializers.ModelSerializer):
+    documents = ApplicationDocumentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Application
+        fields = [
+            "id",
+            "listing",
+            "unit",
+            "applicant",
+            "preferred_move_in",
+            "occupants_count",
+            "notes",
+            "status",
+            "decision_reason",
+            "decided_at",
+            "documents",
+            "created_at",
+        ]
+        read_only_fields = ["id", "listing", "unit", "applicant", "status", "decision_reason", "decided_at", "created_at"]
 
 
 class ListingEnquiryCreateView(APIView):
@@ -61,3 +102,139 @@ class EnquiryMessageCreateView(APIView):
             enquiry.status = Enquiry.Status.REPLIED
             enquiry.save(update_fields=["status", "updated_at"])
         return Response(EnquiryMessageSerializer(msg).data, status=status.HTTP_201_CREATED)
+
+
+class ViewingListCreateView(APIView):
+    @extend_schema(responses={200: ViewingSerializer(many=True)})
+    def get(self, request):
+        accessible_props = get_accessible_properties(request.user)
+        qs = Viewing.objects.filter(
+            Q(requester=request.user) | Q(listing__unit__property__in=accessible_props)
+        ).distinct()
+        return Response(ViewingSerializer(qs, many=True).data)
+
+    @extend_schema(request=ViewingSerializer, responses={201: ViewingSerializer})
+    def post(self, request, listing_id):
+        listing = get_object_or_404(Listing, id=listing_id, status=Listing.Status.PUBLISHED)
+        serializer = ViewingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        proposed_at = serializer.validated_data["proposed_at"]
+        dup = Viewing.objects.filter(
+            listing=listing,
+            requester=request.user,
+            proposed_at=proposed_at,
+            status__in=[Viewing.Status.REQUESTED, Viewing.Status.CONFIRMED],
+        ).exists()
+        if dup:
+            return Response({"detail": "Duplicate active viewing request for this slot."}, status=status.HTTP_409_CONFLICT)
+        viewing = serializer.save(listing=listing, requester=request.user)
+        return Response(ViewingSerializer(viewing).data, status=status.HTTP_201_CREATED)
+
+
+class ViewingActionView(APIView):
+    @extend_schema(request=dict, responses={200: ViewingSerializer})
+    def patch(self, request, pk):
+        viewing = get_object_or_404(Viewing, id=pk)
+        accessible_props = get_accessible_properties(request.user)
+        is_advertiser = accessible_props.filter(id=viewing.listing.unit.property_id).exists()
+        is_requester = viewing.requester_id == request.user.id
+        if not (is_advertiser or is_requester):
+            raise PermissionDenied("Not authorised for this viewing.")
+
+        new_status = request.data.get("status")
+        if new_status == Viewing.Status.CANCELLED and (is_requester or is_advertiser):
+            viewing.status = Viewing.Status.CANCELLED
+        elif new_status in (Viewing.Status.CONFIRMED, Viewing.Status.DECLINED, Viewing.Status.COMPLETED) and is_advertiser:
+            viewing.status = new_status
+            if new_status == Viewing.Status.CONFIRMED:
+                viewing.confirmed_at = timezone.now()
+        else:
+            raise ValidationError("Invalid status transition for your role.")
+        viewing.save(update_fields=["status", "confirmed_at", "updated_at"])
+        return Response(ViewingSerializer(viewing).data)
+
+
+class ApplicationListCreateView(APIView):
+    @extend_schema(responses={200: ApplicationSerializer(many=True)})
+    def get(self, request):
+        accessible_props = get_accessible_properties(request.user)
+        qs = Application.objects.filter(
+            Q(applicant=request.user) | Q(unit__property__in=accessible_props)
+        ).distinct()
+        return Response(ApplicationSerializer(qs, many=True).data)
+
+    @extend_schema(request=ApplicationSerializer, responses={201: ApplicationSerializer})
+    def post(self, request, listing_id):
+        listing = get_object_or_404(Listing, id=listing_id, status=Listing.Status.PUBLISHED)
+        serializer = ApplicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        app = serializer.save(listing=listing, unit=listing.unit, applicant=request.user)
+        Notification.objects.create(
+            recipient=listing.advertiser_user,
+            category="application",
+            title="New rental application",
+            body=f"New application received for {listing.headline}.",
+        )
+        return Response(ApplicationSerializer(app).data, status=status.HTTP_201_CREATED)
+
+
+class ApplicationDocumentUploadView(APIView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(request=dict, responses={201: ApplicationDocumentSerializer})
+    def post(self, request, pk):
+        app = get_object_or_404(Application, id=pk)
+        if app.applicant_id != request.user.id:
+            raise PermissionDenied("Only the applicant can upload application documents.")
+        file_obj = request.FILES.get("file")
+        if not file_obj:
+            raise ValidationError({"file": "Document file is required."})
+        try:
+            meta = store_private_document(file_obj, prefix=f"applications/{app.id}")
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages[0]})
+        doc = ApplicationDocument.objects.create(
+            application=app,
+            document_type=(request.data.get("document_type") or "supporting_doc")[:48],
+            storage_key=meta["storage_key"],
+            mime_type=meta["mime_type"],
+            size_bytes=meta["size_bytes"],
+            checksum_sha256=meta["checksum_sha256"],
+            uploaded_by=request.user,
+        )
+        return Response(ApplicationDocumentSerializer(doc).data, status=status.HTTP_201_CREATED)
+
+
+class ApplicationDecideView(APIView):
+    @extend_schema(request=dict, responses={200: ApplicationSerializer})
+    @transaction.atomic
+    def post(self, request, pk):
+        app = get_object_or_404(Application, id=pk)
+        accessible_props = get_accessible_properties(request.user)
+        decision = request.data.get("decision")
+        reason = (request.data.get("reason") or "").strip()
+
+        if decision == Application.Status.WITHDRAWN:
+            if app.applicant_id != request.user.id:
+                raise PermissionDenied("Only the applicant can withdraw.")
+            app.status = Application.Status.WITHDRAWN
+        elif decision in (Application.Status.APPROVED, Application.Status.REJECTED):
+            if not accessible_props.filter(id=app.unit.property_id).exists():
+                raise PermissionDenied("Only authorised property managers/landlords can decide.")
+            app.status = decision
+        else:
+            raise ValidationError("Decision must be approved, rejected, or withdrawn.")
+
+        app.decided_by = request.user
+        app.decision_reason = reason
+        app.decided_at = timezone.now()
+        app.save(update_fields=["status", "decided_by", "decision_reason", "decided_at", "updated_at"])
+
+        AuditEvent.objects.create(
+            actor=request.user,
+            action=f"application.{app.status}",
+            resource_type="application",
+            resource_id=str(app.id),
+            organisation_id=app.unit.property.organisation_id,
+        )
+        return Response(ApplicationSerializer(app).data)
