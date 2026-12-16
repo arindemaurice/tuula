@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import uuid
 from pathlib import Path
 from django.conf import settings
@@ -14,6 +15,28 @@ ALLOWED_DOC_SIGNATURES = {
     b"\x89PNG": (".png", "image/png"),
     b"\xff\xd8\xff": (".jpg", "image/jpeg"),
 }
+
+
+def _store_bytes(key: str, data: bytes, content_type: str, is_private: bool) -> None:
+    backend = os.environ.get("STORAGE_BACKEND", "local").lower()
+    if backend == "s3":
+        import boto3
+
+        bucket = os.environ["S3_PRIVATE_BUCKET"] if is_private else os.environ["S3_PUBLIC_BUCKET"]
+        client = boto3.client(
+            "s3",
+            endpoint_url=os.environ.get("S3_ENDPOINT_URL") or None,
+            region_name=os.environ.get("S3_REGION", "auto"),
+            aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
+            aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
+        )
+        client.put_object(Bucket=bucket, Key=key, Body=data, ContentType=content_type)
+        return
+
+    root = Path(settings.PRIVATE_MEDIA_ROOT if is_private else settings.MEDIA_ROOT)
+    dest = root / key
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
 
 
 def sanitize_and_store_public_image(uploaded_file, prefix: str = "listings") -> dict:
@@ -33,7 +56,6 @@ def sanitize_and_store_public_image(uploaded_file, prefix: str = "listings") -> 
     if fmt not in ALLOWED_IMAGE_FORMATS:
         raise ValidationError(f"Unsupported image format: {fmt}. Allowed: JPEG, PNG, WEBP.")
 
-    # Re-encode without EXIF/GPS metadata
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "P") and fmt == "JPEG":
         img = img.convert("RGB")
@@ -43,20 +65,19 @@ def sanitize_and_store_public_image(uploaded_file, prefix: str = "listings") -> 
 
     ext = ALLOWED_IMAGE_FORMATS[fmt]
     key = f"{prefix}/{uuid.uuid4().hex}{ext}"
-    dest = Path(settings.MEDIA_ROOT) / key
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(clean_bytes)
+    mime = f"image/{fmt.lower()}"
+    _store_bytes(key, clean_bytes, mime, is_private=False)
 
     return {
         "storage_key": key,
-        "mime_type": f"image/{fmt.lower()}",
+        "mime_type": mime,
         "size_bytes": len(clean_bytes),
         "checksum_sha256": hashlib.sha256(clean_bytes).hexdigest(),
     }
 
 
 def store_private_document(uploaded_file, prefix: str = "private_docs") -> dict:
-    """Validate document magic bytes and store in PRIVATE_MEDIA_ROOT with a server-generated key."""
+    """Validate document magic bytes and store in private storage with a server-generated key."""
     if uploaded_file.size > MAX_DOC_BYTES:
         raise ValidationError("Document exceeds 10 MB maximum size.")
 
@@ -71,9 +92,7 @@ def store_private_document(uploaded_file, prefix: str = "private_docs") -> dict:
 
     ext, mime = matched
     key = f"{prefix}/{uuid.uuid4().hex}{ext}"
-    dest = Path(settings.PRIVATE_MEDIA_ROOT) / key
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(raw_bytes)
+    _store_bytes(key, raw_bytes, mime, is_private=True)
 
     return {
         "storage_key": key,

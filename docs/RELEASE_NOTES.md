@@ -1,5 +1,7 @@
 # Tuula Release Notes
 
-## Unreleased (Active Development)
-- **Stage 00–02:** Repository audited, canonical documentation consolidated, UI/UX guidelines and role/permission matrix established.
-- **Stage 03 (In Progress):** Backend modular monolith initialization, PostgreSQL/Django canonical schema, migrations, and data-integrity test suite.
+## v0.1.0-pilot-ready (2026-12-16)
+- **Backend (`backend/`):** Django 5.2.3 + DRF 3.16.0 modular monolith with `/api/v1/` OpenAPI schema, unified single-account identity, action-scoped RBAC, Kampala property/unit/listing lifecycle, Trust & Safety reporting/moderation/appeals, viewings/applications with private document downloads, overlap-protected tenancies, integer-UGX append-only finance & ordinary receipts, maintenance, notifications, and S3-compatible object storage adapter.
+- **Website (`web/`):** Next.js 16.5.2 + TypeScript app with `HttpOnly` `SameSite=Lax` BFF cookies, Kampala discovery, detail/enquiry/report, `/saved`, `/moderation`, `/forgot-password`, and full `/workspace` portal.
+- **Mobile & Desktop (`mobile/`):** Flutter 3.50.1 shared client (`Discover`, `Saved`, `Inbox`, `My Home`, `Account`).
+- **Infrastructure & Ops:** GitHub Actions CI, Dockerfiles + `docker-compose.yml`, Neon PostgreSQL 16 staging (`cool-frost-37836692`) migrated & snapshot-backed, and `docs/OPERATIONS_RUNBOOK.md`.
