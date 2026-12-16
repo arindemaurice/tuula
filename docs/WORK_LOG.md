@@ -1,5 +1,11 @@
 # Tuula Work Log
 
+## 2026-12-16 — Phase 3: HttpOnly BFF Auth (`SEC-007`), Full Web Workspace & Flutter Screens
+- Closed `SEC-007`: replaced `localStorage` JWTs with Next.js `HttpOnly` `SameSite=Lax` cookies via `/api/auth/login`, `/register`, `/logout`, `/session`, and `/api/proxy/[...path]` (with automatic refresh).
+- Expanded `/workspace` with Properties & Units, Listing creation/publishing, Enquiries reply, Tenancies & Manual UGX Payment recording, and Maintenance tabs; added `/forgot-password` and moderator decision controls on `/moderation`.
+- Replaced all placeholder tabs in `mobile/` with real `SavedScreen`, `InboxScreen`, `MyHomeScreen`, and `AccountScreen` connected to `TuulaApiClient`.
+- Verified `web/` (`tsc --noEmit` + `next build`, 13 routes), `mobile/` (`flutter analyze` 0 errors, `flutter test` 1/1), and `backend/` (`22/22` pytest).
+
 ## 2026-12-16 — Phase 2 Hardening, Appeals, Private Downloads & Web Pages
 - Closed `SEC-008` with `TuulaTokenRefreshView` (blocks suspended users) and added `/auth/password-reset/request/` + `/confirm/` (blacklists all outstanding refresh tokens).
 - Added `/api/v1/moderation/<case_id>/appeal/` and authenticated `/api/v1/applications/<pk>/documents/<doc_id>/download/` with audit logging.

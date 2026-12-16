@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { apiFetch, AuthTokens, setStoredTokens } from "@/lib/api";
+import { bffAuth } from "@/lib/api";
 
 export default function RegisterPage() {
   const [displayName, setDisplayName] = useState("");
@@ -17,16 +17,12 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ tokens: AuthTokens }>("/auth/register/", {
-        method: "POST",
-        body: JSON.stringify({
-          display_name: displayName,
-          email: email.trim() || undefined,
-          phone_number: phone.trim() || undefined,
-          password,
-        }),
+      await bffAuth("/api/auth/register", {
+        display_name: displayName,
+        email: email.trim() || undefined,
+        phone_number: phone.trim() || undefined,
+        password,
       });
-      setStoredTokens(res.tokens);
       window.location.href = "/workspace";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");

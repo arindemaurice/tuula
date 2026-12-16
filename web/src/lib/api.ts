@@ -1,6 +1,3 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000/api/v1";
-
 export interface AdvertiserInfo {
   user_id: string;
   display_name: string;
@@ -52,31 +49,8 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-export interface AuthTokens {
-  access: string;
-  refresh: string;
-}
-
 export function formatUGX(amount: number): string {
   return `UGX ${new Intl.NumberFormat("en-UG").format(amount)}`;
-}
-
-export function getStoredTokens(): AuthTokens | null {
-  if (typeof window === "undefined") return null;
-  const access = localStorage.getItem("tuula_access");
-  const refresh = localStorage.getItem("tuula_refresh");
-  return access && refresh ? { access, refresh } : null;
-}
-
-export function setStoredTokens(tokens: AuthTokens | null) {
-  if (typeof window === "undefined") return;
-  if (!tokens) {
-    localStorage.removeItem("tuula_access");
-    localStorage.removeItem("tuula_refresh");
-  } else {
-    localStorage.setItem("tuula_access", tokens.access);
-    localStorage.setItem("tuula_refresh", tokens.refresh);
-  }
 }
 
 export class ApiError extends Error {
@@ -85,7 +59,13 @@ export class ApiError extends Error {
   requestId?: string;
   details?: Record<string, unknown>;
 
-  constructor(status: number, message: string, code = "api_error", requestId?: string, details?: Record<string, unknown>) {
+  constructor(
+    status: number,
+    message: string,
+    code = "api_error",
+    requestId?: string,
+    details?: Record<string, unknown>
+  ) {
     super(message);
     this.status = status;
     this.code = code;
@@ -95,16 +75,13 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const tokens = getStoredTokens();
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  if (tokens?.access) {
-    headers.set("Authorization", `Bearer ${tokens.access}`);
-  }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const res = await fetch(`/api/proxy${normalized}`, { ...init, headers });
   if (!res.ok) {
     let body: any = {};
     try {
@@ -123,4 +100,17 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+export async function bffAuth(endpoint: "/api/auth/login" | "/api/auth/register" | "/api/auth/logout", body?: unknown) {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error?.message || data?.detail || "Authentication failed.");
+  }
+  return data;
 }

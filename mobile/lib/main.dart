@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
+import 'screens/account_screen.dart';
 import 'screens/discovery_screen.dart';
+import 'screens/inbox_screen.dart';
+import 'screens/my_home_screen.dart';
+import 'screens/saved_screen.dart';
 
 void main() {
   runApp(TuulaApp(apiClient: TuulaApiClient()));
@@ -23,10 +27,10 @@ class _TuulaAppState extends State<TuulaApp> {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final pages = [
       DiscoveryScreen(apiClient: widget.apiClient),
-      const Center(child: Text('Saved Listings — Sign in to sync shortlist')),
-      const Center(child: Text('Inbox — Enquiries & Viewing Requests')),
-      const Center(child: Text('My Home / Portfolio — Tenancies, Rent & Maintenance')),
-      const Center(child: Text('Account & Workspace Switcher')),
+      SavedScreen(apiClient: widget.apiClient),
+      InboxScreen(apiClient: widget.apiClient),
+      MyHomeScreen(apiClient: widget.apiClient),
+      AccountScreen(apiClient: widget.apiClient),
     ];
 
     return MaterialApp(
