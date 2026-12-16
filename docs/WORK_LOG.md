@@ -1,5 +1,9 @@
 # Tuula Work Log
 
+## 2026-12-16 — Phase 4: Remaining Backend Domain APIs
+- Implemented listing lifecycle endpoints (`pause`, `mark-unavailable`, `confirm-availability`), `PropertyManagementGrant` issue/revoke, private `Agreement` download (`403`/`200` + audit), `Inspection` create/list, `Tenancy` `renew` & `terminate` (with `DepositRecord` settlement & unit vacancy sync), and active session list/revoke (`/auth/sessions/`).
+- Verified `24/24` backend `pytest` tests passing and `drf-spectacular --validate` with `0` errors.
+
 ## 2026-12-16 — Phase 3: HttpOnly BFF Auth (`SEC-007`), Full Web Workspace & Flutter Screens
 - Closed `SEC-007`: replaced `localStorage` JWTs with Next.js `HttpOnly` `SameSite=Lax` cookies via `/api/auth/login`, `/register`, `/logout`, `/session`, and `/api/proxy/[...path]` (with automatic refresh).
 - Expanded `/workspace` with Properties & Units, Listing creation/publishing, Enquiries reply, Tenancies & Manual UGX Payment recording, and Maintenance tabs; added `/forgot-password` and moderator decision controls on `/moderation`.

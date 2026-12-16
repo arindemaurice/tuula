@@ -275,3 +275,26 @@ class PasswordResetConfirmView(APIView):
             resource_id=str(user.id),
         )
         return Response({"status": "password_reset_complete"})
+
+
+class ActiveSessionsView(APIView):
+    @extend_schema(responses={200: list})
+    def get(self, request):
+        blacklisted_ids = BlacklistedToken.objects.values_list("token_id", flat=True)
+        tokens = (
+            OutstandingToken.objects.filter(user=request.user, expires_at__gt=timezone.now())
+            .exclude(id__in=blacklisted_ids)
+            .order_by("-created_at")
+            .values("id", "jti", "created_at", "expires_at")
+        )
+        return Response(list(tokens))
+
+
+class RevokeSessionView(APIView):
+    @extend_schema(request=None, responses={200: dict})
+    def post(self, request, token_id):
+        tok = OutstandingToken.objects.filter(id=token_id, user=request.user).first()
+        if not tok:
+            return Response({"detail": "Session not found."}, status=status.HTTP_404_NOT_FOUND)
+        BlacklistedToken.objects.get_or_create(token=tok)
+        return Response({"status": "session_revoked", "token_id": token_id})
