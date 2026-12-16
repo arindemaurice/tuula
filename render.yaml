@@ -40,8 +40,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: API_BASE_URL
-        fromService:
+    - key: API_BASE_URL
+        value: https://tuula-api.onrender.com/api/v1
           type: web
           name: tuula-api
           property: url
