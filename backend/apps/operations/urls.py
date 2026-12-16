@@ -8,6 +8,7 @@ from apps.operations.ops_views import (
     NotificationReadView,
 )
 from apps.operations.trust_views import (
+    AdminPlatformOverviewView,
     ModerationAppealView,
     ModerationDecisionView,
     ModerationQueueView,
@@ -15,6 +16,7 @@ from apps.operations.trust_views import (
 )
 
 urlpatterns = [
+    path("admin/overview/", AdminPlatformOverviewView.as_view(), name="admin-platform-overview"),
     path("listings/<uuid:listing_id>/reports/", ReportListingView.as_view(), name="listing-report-create"),
     path("admin/reports/", ModerationQueueView.as_view(), name="admin-moderation-queue"),
     path("admin/moderation/<uuid:case_id>/decide/", ModerationDecisionView.as_view(), name="admin-moderation-decide"),

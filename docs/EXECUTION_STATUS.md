@@ -31,10 +31,10 @@
 ## Current Session State
 
 - **Current stage:** 20 — Pilot and production operations (Next)
-- **Current task:** Staging PostgreSQL 16 (`tuula-staging`, Neon `cool-frost-37836692`) migrated, seeded, and snapshot-backed; ready for cloud API/Web hosting + S3 object storage + Kampala pilot.
+- **Current task:** UI/UX overhaul & full web/backend integration completed on `main`; Render auto-deploying latest `main`.
 - **Completed tasks:**
   - All backend APIs (`24/24` pytest passing, `0` OpenAPI errors).
-  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies, `13/13` routes built, `0` npm vulnerabilities).
+  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies, `14/14` routes built, `0` npm vulnerabilities, full Tenant/Landlord/Admin/Moderation UI).
   - Flutter (`mobile/`, all 5 screens implemented, `flutter test` `1/1` passed; iOS signing requires macOS/Xcode).
   - Staging PostgreSQL 16 (`cool-frost-37836692`): `58` tables migrated, seeded, and snapshot `snap-square-bread-bhpi89mj` created.
 - **Failed tests:** None

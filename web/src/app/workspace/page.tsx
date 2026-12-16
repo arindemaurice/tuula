@@ -2,13 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, Home, MessageSquare, PlusCircle, Wallet, Wrench } from "lucide-react";
+import {
+  Bell,
+  Building2,
+  Calendar,
+  FileCheck,
+  Home,
+  KeyRound,
+  MessageSquare,
+  PlusCircle,
+  Wallet,
+  Wrench,
+} from "lucide-react";
 import { apiFetch, formatUGX } from "@/lib/api";
 
 interface MeResponse {
   user_id: string;
-  profile: { display_name: string };
+  profile: { display_name: string; email: string | null; phone_number: string | null };
   workspaces: Array<{ organisation_id: string; display_name: string; org_type: string; roles: string[] }>;
+  platform_roles: string[];
 }
 
 interface AnalyticsResponse {
@@ -42,9 +54,24 @@ interface UnitItem {
 interface EnquiryItem {
   id: string;
   listing_headline: string;
-  subject: string;
   status: string;
   messages: Array<{ id: string; sender_name: string; body: string }>;
+}
+
+interface ViewingItem {
+  id: string;
+  listing: string;
+  proposed_at: string;
+  status: string;
+}
+
+interface ApplicationItem {
+  id: string;
+  listing: string;
+  preferred_move_in: string;
+  occupants_count: number;
+  status: string;
+  documents: Array<{ id: string; document_type: string }>;
 }
 
 interface TenancyItem {
@@ -52,7 +79,11 @@ interface TenancyItem {
   unit_code: string;
   property_title: string;
   rent_amount: number;
+  deposit_amount: number;
+  start_date: string;
+  end_date: string | null;
   status: string;
+  agreements: Array<{ id: string; version: number; status: string }>;
 }
 
 interface MaintenanceItem {
@@ -63,18 +94,49 @@ interface MaintenanceItem {
   status: string;
 }
 
-type TabKey = "overview" | "properties" | "enquiries" | "tenancies" | "maintenance";
+interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+interface SessionItem {
+  id: number;
+  created_at: string;
+  expires_at: string;
+}
+
+type TabKey =
+  | "overview"
+  | "properties"
+  | "enquiries"
+  | "viewings"
+  | "applications"
+  | "tenancies"
+  | "maintenance"
+  | "notifications"
+  | "account";
 
 export default function WorkspacePage() {
   const [tab, setTab] = useState<TabKey>("overview");
+  const [mode, setMode] = useState<"landlord" | "tenant">("landlord");
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [selectedOrgIdx, setSelectedOrgIdx] = useState(0);
+
   const [stats, setStats] = useState<AnalyticsResponse | null>(null);
   const [properties, setProperties] = useState<PropertyItem[]>([]);
-  const [selectedPropId, setSelectedPropId] = useState<string>("");
+  const [selectedPropId, setSelectedPropId] = useState("");
   const [units, setUnits] = useState<UnitItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
+  const [viewings, setViewings] = useState<ViewingItem[]>([]);
+  const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [tenancies, setTenancies] = useState<TenancyItem[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [balances, setBalances] = useState<Record<string, { outstanding_balance: number; net_paid: number }>>({});
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,50 +146,73 @@ export default function WorkspacePage() {
   const [title, setTitle] = useState("");
   const [neighbourhood, setNeighbourhood] = useState("");
   const [propertyType, setPropertyType] = useState("apartment");
-
   const [unitCode, setUnitCode] = useState("");
   const [unitRent, setUnitRent] = useState("800000");
 
   const [listingUnitId, setListingUnitId] = useState("");
+  const [listingAdvertiserType, setListingAdvertiserType] = useState("landlord");
   const [listingHeadline, setListingHeadline] = useState("");
   const [listingDesc, setListingDesc] = useState("");
   const [listingPhotos, setListingPhotos] = useState<FileList | null>(null);
 
+  const [grantEmail, setGrantEmail] = useState("");
   const [replyBodies, setReplyBodies] = useState<Record<string, string>>({});
+
   const [payTenancyId, setPayTenancyId] = useState("");
   const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState("mtn_momo");
   const [payRef, setPayRef] = useState("");
+
+  const [maintTenancyId, setMaintTenancyId] = useState("");
+  const [maintTitle, setMaintTitle] = useState("");
+  const [maintDesc, setMaintDesc] = useState("");
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [meData, statsData, propsData, enqData, tenData, maintData] = await Promise.all([
-        apiFetch<MeResponse>("/me/"),
-        apiFetch<AnalyticsResponse>("/analytics/landlord/"),
-        apiFetch<{ results: PropertyItem[] }>("/properties/"),
-        apiFetch<{ results: EnquiryItem[] }>("/enquiries/"),
-        apiFetch<{ results: TenancyItem[] }>("/tenancies/"),
-        apiFetch<MaintenanceItem[]>("/maintenance/"),
-      ]);
+      const [meData, statsData, propsData, enqData, viewData, appData, tenData, maintData, notifData, sessData] =
+        await Promise.all([
+          apiFetch<MeResponse>("/me/"),
+          apiFetch<AnalyticsResponse>("/analytics/landlord/"),
+          apiFetch<{ results: PropertyItem[] }>("/properties/"),
+          apiFetch<{ results: EnquiryItem[] }>("/enquiries/"),
+          apiFetch<ViewingItem[]>("/viewings/"),
+          apiFetch<ApplicationItem[]>("/applications/"),
+          apiFetch<{ results: TenancyItem[] }>("/tenancies/"),
+          apiFetch<MaintenanceItem[]>("/maintenance/"),
+          apiFetch<NotificationItem[]>("/notifications/"),
+          apiFetch<SessionItem[]>("/auth/sessions/"),
+        ]);
       setMe(meData);
       setStats(statsData);
       const props = propsData.results || [];
       setProperties(props);
-      if (props.length > 0 && !selectedPropId) {
-        setSelectedPropId(props[0].id);
-      }
+      if (props.length > 0 && !selectedPropId) setSelectedPropId(props[0].id);
       setEnquiries(enqData.results || []);
-      setTenancies(tenData.results || []);
+      setViewings(viewData || []);
+      setApplications(appData || []);
+      const tenList = tenData.results || [];
+      setTenancies(tenList);
+      if (tenList.length > 0) {
+        if (!payTenancyId) setPayTenancyId(tenList[0].id);
+        if (!maintTenancyId) setMaintTenancyId(tenList[0].id);
+      }
       setMaintenance(maintData || []);
+      setNotifications(notifData || []);
+      setSessions(sessData || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Please log in to view your workspace.");
     } finally {
       setLoading(false);
     }
-  }, [selectedPropId]);
+  }, [selectedPropId, payTenancyId, maintTenancyId]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search).get("tab") as TabKey | null;
+      if (sp) setTab(sp);
+    }
     loadWorkspace();
   }, [loadWorkspace]);
 
@@ -142,59 +227,54 @@ export default function WorkspacePage() {
       .catch(() => setUnits([]));
   }, [selectedPropId]);
 
-  const handleCreateProperty = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!me?.workspaces[0]) return;
+  const runAction = async (fn: () => Promise<void>) => {
     try {
+      await fn();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Action failed.");
+    }
+  };
+
+  const handleCreateProperty = (e: React.FormEvent) => {
+    e.preventDefault();
+    const orgId = me?.workspaces[selectedOrgIdx]?.organisation_id;
+    if (!orgId) return;
+    runAction(async () => {
       await apiFetch("/properties/", {
         method: "POST",
-        body: JSON.stringify({
-          organisation: me.workspaces[0].organisation_id,
-          title,
-          neighbourhood,
-          district: "Kampala",
-          property_type: propertyType,
-        }),
+        body: JSON.stringify({ organisation: orgId, title, neighbourhood, district: "Kampala", property_type: propertyType }),
       });
       setTitle("");
       setNeighbourhood("");
       setToast("Property registered.");
       await loadWorkspace();
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Could not create property.");
-    }
+    });
   };
 
-  const handleCreateUnit = async (e: React.FormEvent) => {
+  const handleCreateUnit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPropId) return;
-    try {
+    runAction(async () => {
       await apiFetch(`/properties/${selectedPropId}/units/`, {
         method: "POST",
-        body: JSON.stringify({
-          unit_code: unitCode,
-          unit_type: propertyType,
-          default_rent_amount: Number(unitRent),
-        }),
+        body: JSON.stringify({ unit_code: unitCode, unit_type: propertyType, default_rent_amount: Number(unitRent) }),
       });
       setUnitCode("");
       setToast("Unit added.");
       const d = await apiFetch<{ results: UnitItem[] }>(`/properties/${selectedPropId}/units/`);
       setUnits(d.results || []);
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Could not add unit.");
-    }
+    });
   };
 
-  const handlePublishListing = async (e: React.FormEvent) => {
+  const handlePublishListing = (e: React.FormEvent) => {
     e.preventDefault();
     if (!listingUnitId) return;
-    try {
+    runAction(async () => {
       const created = await apiFetch<{ id: string }>("/listings/", {
         method: "POST",
         body: JSON.stringify({
           unit: listingUnitId,
-          advertiser_type: "landlord",
+          advertiser_type: listingAdvertiserType,
           headline: listingHeadline,
           description: listingDesc,
           rent_amount: Number(unitRent) || 800000,
@@ -212,52 +292,97 @@ export default function WorkspacePage() {
       setListingHeadline("");
       setListingDesc("");
       setListingPhotos(null);
-      setToast("Listing and photos published to Kampala discovery.");
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Could not publish listing.");
-    }
+      setToast("Listing published to Kampala discovery.");
+    });
   };
 
-  const handleReplyEnquiry = async (enquiryId: string) => {
-    const body = (replyBodies[enquiryId] || "").trim();
-    if (!body) return;
-    try {
-      await apiFetch(`/enquiries/${enquiryId}/messages/`, {
+  const handleGrantAgent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPropId || !grantEmail) return;
+    runAction(async () => {
+      await apiFetch(`/properties/${selectedPropId}/grants/`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ email: grantEmail, scope: "advertise" }),
       });
-      setReplyBodies((prev) => ({ ...prev, [enquiryId]: "" }));
-      setToast("Reply sent.");
-      await loadWorkspace();
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Failed to send reply.");
-    }
+      setGrantEmail("");
+      setToast("Advertising authority grant issued.");
+    });
   };
 
-  const handleRecordPayment = async (e: React.FormEvent) => {
+  const handleViewingStatus = (viewingId: string, newStatus: string) =>
+    runAction(async () => {
+      await apiFetch(`/viewings/${viewingId}/`, { method: "PATCH", body: JSON.stringify({ status: newStatus }) });
+      setToast(`Viewing ${newStatus}.`);
+      await loadWorkspace();
+    });
+
+  const handleApplicationDecision = (appId: string, decision: string) =>
+    runAction(async () => {
+      await apiFetch(`/applications/${appId}/decide/`, { method: "POST", body: JSON.stringify({ decision }) });
+      setToast(`Application ${decision}.`);
+      await loadWorkspace();
+    });
+
+  const handleActivateTenancy = (appId: string) =>
+    runAction(async () => {
+      await apiFetch(`/applications/${appId}/accept/`, { method: "POST", body: JSON.stringify({}) });
+      setToast("Tenancy activated and unit marked occupied.");
+      await loadWorkspace();
+    });
+
+  const handleLoadBalance = (tenancyId: string) =>
+    runAction(async () => {
+      const b = await apiFetch<{ outstanding_balance: number; net_paid: number }>(`/tenancies/${tenancyId}/balance/`);
+      setBalances((prev) => ({ ...prev, [tenancyId]: b }));
+    });
+
+  const handleRecordPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!payTenancyId || !payAmount) return;
-    try {
+    runAction(async () => {
       const idem = `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await apiFetch<{ receipt_number: string }>(`/tenancies/${payTenancyId}/payments/manual/`, {
         method: "POST",
         headers: { "Idempotency-Key": idem },
-        body: JSON.stringify({ amount: Number(payAmount), method: "cash", reference: payRef }),
+        body: JSON.stringify({ amount: Number(payAmount), method: payMethod, reference: payRef }),
       });
       setPayAmount("");
       setPayRef("");
       setToast(`Payment recorded. Ordinary Tuula receipt: ${res.receipt_number}`);
       await loadWorkspace();
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Payment failed.");
-    }
+    });
+  };
+
+  const handleTerminateTenancy = (tenancyId: string) =>
+    runAction(async () => {
+      await apiFetch(`/tenancies/${tenancyId}/terminate/`, {
+        method: "POST",
+        body: JSON.stringify({ deducted_amount: 0, refunded_amount: 0, reason: "Move-out completed" }),
+      });
+      setToast("Tenancy closed and unit marked vacant.");
+      await loadWorkspace();
+    });
+
+  const handleSubmitMaintenance = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!maintTenancyId) return;
+    runAction(async () => {
+      await apiFetch(`/tenancies/${maintTenancyId}/maintenance/`, {
+        method: "POST",
+        body: JSON.stringify({ category: "general", title: maintTitle, description: maintDesc, urgency: "medium" }),
+      });
+      setMaintTitle("");
+      setMaintDesc("");
+      setToast("Maintenance request submitted.");
+      await loadWorkspace();
+    });
   };
 
   if (loading) {
     return (
       <div className="tuula-container" style={{ paddingTop: 32 }}>
         <div className="skeleton" style={{ height: 140, marginBottom: 20 }} />
-        <div className="skeleton" style={{ height: 220 }} />
+        <div className="skeleton" style={{ height: 260 }} />
       </div>
     );
   }
@@ -278,30 +403,68 @@ export default function WorkspacePage() {
     );
   }
 
+  const tabs: Array<[TabKey, string]> = [
+    ["overview", "Overview"],
+    ["properties", "Properties & Listings"],
+    ["enquiries", `Enquiries (${enquiries.length})`],
+    ["viewings", `Viewings (${viewings.length})`],
+    ["applications", `Applications (${applications.length})`],
+    ["tenancies", `Tenancies & Rent (${tenancies.length})`],
+    ["maintenance", `Maintenance (${maintenance.length})`],
+    ["notifications", `Notifications (${notifications.length})`],
+    ["account", "Account & Security"],
+  ];
+
   return (
-    <div className="tuula-container" style={{ paddingTop: 28 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 26 }}>Welcome, {me.profile.display_name}</h1>
-          <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>
-            Active workspace: <strong>{me.workspaces[0]?.display_name}</strong>
+    <div className="tuula-container" style={{ paddingTop: 24 }}>
+      {/* Workspace Header & Role/Org Switcher */}
+      <div className="tuula-card" style={{ padding: 20, marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24 }}>Welcome, {me.profile.display_name}</h1>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>
+              Workspace:{" "}
+              <select
+                aria-label="Select organisation workspace"
+                value={selectedOrgIdx}
+                onChange={(e) => setSelectedOrgIdx(Number(e.target.value))}
+                style={{ padding: "2px 8px", borderRadius: 6, border: "1px solid var(--border-strong)" }}
+              >
+                {me.workspaces.map((w, idx) => (
+                  <option key={w.organisation_id} value={idx}>
+                    {w.display_name} ({w.roles.join(", ")})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => setMode("landlord")}
+              className={`tuula-pill ${mode === "landlord" ? "tuula-pill-active" : ""}`}
+            >
+              Landlord / Manager / Agent
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("tenant")}
+              className={`tuula-pill ${mode === "tenant" ? "tuula-pill-active" : ""}`}
+            >
+              Tenant View
+            </button>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {(
-            [
-              ["overview", "Overview"],
-              ["properties", "Properties & Listings"],
-              ["enquiries", `Enquiries (${enquiries.length})`],
-              ["tenancies", `Tenancies & Rent (${tenancies.length})`],
-              ["maintenance", `Maintenance (${maintenance.length})`],
-            ] as Array<[TabKey, string]>
-          ).map(([key, label]) => (
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+          {tabs.map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
               className={tab === key ? "tuula-btn-primary" : "tuula-btn-secondary"}
+              style={{ minHeight: 36, padding: "0 12px", fontSize: 13 }}
             >
               {label}
             </button>
@@ -310,16 +473,16 @@ export default function WorkspacePage() {
       </div>
 
       {toast && (
-        <div style={{ padding: 12, borderRadius: 8, background: "var(--status-info-bg)", color: "var(--status-info-fg)", marginBottom: 16 }}>
+        <div style={{ padding: 12, borderRadius: 10, background: "var(--status-info-bg)", color: "var(--status-info-fg)", marginBottom: 16 }}>
           {toast}
         </div>
       )}
 
       {tab === "overview" && stats && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
           <div className="tuula-card" style={{ padding: 18 }}>
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>PROPERTIES / UNITS</div>
-            <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }}>
+            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>
               {stats.properties_count} / {stats.total_units}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{stats.occupancy_rate_pct}% occupied</div>
@@ -349,12 +512,12 @@ export default function WorkspacePage() {
       )}
 
       {tab === "properties" && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: 20 }}>
           <section className="tuula-card" style={{ padding: 22 }}>
             <h2 style={{ margin: "0 0 12px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
-              <Building2 size={18} /> Properties &amp; Units
+              <Building2 size={18} /> Properties, Units &amp; Authority Grants
             </h2>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
               {properties.map((p) => (
                 <button
                   key={p.id}
@@ -378,12 +541,16 @@ export default function WorkspacePage() {
                     </li>
                   ))}
                 </ul>
-                <form onSubmit={handleCreateUnit} style={{ display: "flex", gap: 8 }}>
-                  <input required className="tuula-input" placeholder="Unit code (e.g. A1)" value={unitCode} onChange={(e) => setUnitCode(e.target.value)} />
+                <form onSubmit={handleCreateUnit} style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+                  <input required className="tuula-input" placeholder="Unit code (A1)" value={unitCode} onChange={(e) => setUnitCode(e.target.value)} />
                   <input required type="number" className="tuula-input" placeholder="Rent UGX" value={unitRent} onChange={(e) => setUnitRent(e.target.value)} />
-                  <button type="submit" className="tuula-btn-primary">
-                    Add
-                  </button>
+                  <button type="submit" className="tuula-btn-primary">Add</button>
+                </form>
+
+                <h3 style={{ fontSize: 15, margin: "12px 0 8px" }}>Grant Agent / Manager Authority</h3>
+                <form onSubmit={handleGrantAgent} style={{ display: "flex", gap: 8 }}>
+                  <input required type="email" className="tuula-input" placeholder="Agent email" value={grantEmail} onChange={(e) => setGrantEmail(e.target.value)} />
+                  <button type="submit" className="tuula-btn-secondary">Grant</button>
                 </form>
               </>
             )}
@@ -395,7 +562,7 @@ export default function WorkspacePage() {
             </h2>
             <form onSubmit={handleCreateProperty} style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 24 }}>
               <input required className="tuula-input" placeholder="Property title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <input required className="tuula-input" placeholder="Neighbourhood (e.g. Ntinda)" value={neighbourhood} onChange={(e) => setNeighbourhood(e.target.value)} />
+              <input required className="tuula-input" placeholder="Kampala neighbourhood (e.g. Ntinda)" value={neighbourhood} onChange={(e) => setNeighbourhood(e.target.value)} />
               <select className="tuula-input" value={propertyType} onChange={(e) => setPropertyType(e.target.value)}>
                 <option value="apartment">Apartment</option>
                 <option value="bedsitter">Bedsitter</option>
@@ -404,12 +571,10 @@ export default function WorkspacePage() {
                 <option value="house">Residential House</option>
                 <option value="hostel">Hostel</option>
               </select>
-              <button type="submit" className="tuula-btn-primary">
-                Create Property
-              </button>
+              <button type="submit" className="tuula-btn-primary">Create Property</button>
             </form>
 
-            <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Publish Listing</h2>
+            <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Publish Listing &amp; Photos</h2>
             <form onSubmit={handlePublishListing} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <select required className="tuula-input" value={listingUnitId} onChange={(e) => setListingUnitId(e.target.value)}>
                 <option value="">Select unit...</option>
@@ -419,18 +584,15 @@ export default function WorkspacePage() {
                   </option>
                 ))}
               </select>
+              <select className="tuula-input" value={listingAdvertiserType} onChange={(e) => setListingAdvertiserType(e.target.value)}>
+                <option value="landlord">Property Owner / Landlord</option>
+                <option value="property_manager">Property Manager</option>
+                <option value="agent">Authorised Rental Agent</option>
+              </select>
               <input required className="tuula-input" placeholder="Listing headline" value={listingHeadline} onChange={(e) => setListingHeadline(e.target.value)} />
               <textarea required rows={2} className="tuula-input" placeholder="Description" value={listingDesc} onChange={(e) => setListingDesc(e.target.value)} />
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                className="tuula-input"
-                onChange={(e) => setListingPhotos(e.target.files)}
-              />
-              <button type="submit" className="tuula-btn-primary">
-                Publish Listing
-              </button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="tuula-input" onChange={(e) => setListingPhotos(e.target.files)} />
+              <button type="submit" className="tuula-btn-primary">Publish Listing</button>
             </form>
           </section>
         </div>
@@ -457,7 +619,19 @@ export default function WorkspacePage() {
                     value={replyBodies[enq.id] || ""}
                     onChange={(e) => setReplyBodies((p) => ({ ...p, [enq.id]: e.target.value }))}
                   />
-                  <button type="button" onClick={() => handleReplyEnquiry(enq.id)} className="tuula-btn-primary">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runAction(async () => {
+                        const body = (replyBodies[enq.id] || "").trim();
+                        if (!body) return;
+                        await apiFetch(`/enquiries/${enq.id}/messages/`, { method: "POST", body: JSON.stringify({ body }) });
+                        setReplyBodies((p) => ({ ...p, [enq.id]: "" }));
+                        await loadWorkspace();
+                      })
+                    }
+                    className="tuula-btn-primary"
+                  >
                     <MessageSquare size={15} /> Reply
                   </button>
                 </div>
@@ -467,22 +641,103 @@ export default function WorkspacePage() {
         </div>
       )}
 
+      {tab === "viewings" && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 14px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
+            <Calendar size={18} /> Viewing Appointments
+          </h2>
+          {viewings.length === 0 ? (
+            <p style={{ color: "var(--text-secondary)" }}>No viewing appointments scheduled.</p>
+          ) : (
+            viewings.map((v) => (
+              <div key={v.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>Proposed: {new Date(v.proposed_at).toLocaleString()}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Status: <strong>{v.status}</strong></div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {mode === "landlord" && v.status === "requested" && (
+                    <>
+                      <button type="button" onClick={() => handleViewingStatus(v.id, "confirmed")} className="tuula-btn-primary" style={{ minHeight: 34 }}>Confirm</button>
+                      <button type="button" onClick={() => handleViewingStatus(v.id, "declined")} className="tuula-btn-secondary" style={{ minHeight: 34 }}>Decline</button>
+                    </>
+                  )}
+                  {mode === "landlord" && v.status === "confirmed" && (
+                    <button type="button" onClick={() => handleViewingStatus(v.id, "completed")} className="tuula-btn-secondary" style={{ minHeight: 34 }}>Mark Completed</button>
+                  )}
+                  {(v.status === "requested" || v.status === "confirmed") && (
+                    <button type="button" onClick={() => handleViewingStatus(v.id, "cancelled")} className="tuula-btn-secondary" style={{ minHeight: 34 }}>Cancel</button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === "applications" && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 14px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
+            <FileCheck size={18} /> Rental Applications
+          </h2>
+          {applications.length === 0 ? (
+            <p style={{ color: "var(--text-secondary)" }}>No rental applications yet.</p>
+          ) : (
+            applications.map((a) => (
+              <div key={a.id} style={{ padding: 14, borderRadius: 12, border: "1px solid var(--border-subtle)", marginBottom: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>Move-in: {a.preferred_move_in} &bull; {a.occupants_count} occupant(s)</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Status: <strong>{a.status}</strong> &bull; {a.documents.length} doc(s)</div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {mode === "landlord" && a.status === "submitted" && (
+                    <>
+                      <button type="button" onClick={() => handleApplicationDecision(a.id, "approved")} className="tuula-btn-primary" style={{ minHeight: 34 }}>Approve</button>
+                      <button type="button" onClick={() => handleApplicationDecision(a.id, "rejected")} className="tuula-btn-secondary" style={{ minHeight: 34 }}>Reject</button>
+                    </>
+                  )}
+                  {mode === "landlord" && a.status === "approved" && (
+                    <button type="button" onClick={() => handleActivateTenancy(a.id)} className="tuula-btn-primary" style={{ minHeight: 34 }}>Activate Tenancy</button>
+                  )}
+                  {mode === "tenant" && a.status === "submitted" && (
+                    <button type="button" onClick={() => handleApplicationDecision(a.id, "withdrawn")} className="tuula-btn-secondary" style={{ minHeight: 34 }}>Withdraw</button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {tab === "tenancies" && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: 20 }}>
           <section className="tuula-card" style={{ padding: 20 }}>
             <h2 style={{ margin: "0 0 12px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
-              <Home size={18} /> Tenancies
+              <Home size={18} /> Tenancies &amp; Rent Balances
             </h2>
             {tenancies.length === 0 ? (
-              <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>No active tenancies.</p>
+              <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>No tenancies yet.</p>
             ) : (
               tenancies.map((t) => (
-                <div key={t.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 8 }}>
-                  <div style={{ fontWeight: 600 }}>
-                    {t.property_title} &mdash; Unit {t.unit_code}
-                  </div>
+                <div key={t.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 10 }}>
+                  <div style={{ fontWeight: 600 }}>{t.property_title} &mdash; Unit {t.unit_code}</div>
                   <div className="money-tabular" style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                    {formatUGX(t.rent_amount)} &bull; {t.status}
+                    {formatUGX(t.rent_amount)} &bull; {t.status} &bull; Start {t.start_date}
+                  </div>
+                  {balances[t.id] && (
+                    <div className="money-tabular" style={{ fontSize: 13, marginTop: 6, fontWeight: 600 }}>
+                      Paid: {formatUGX(balances[t.id].net_paid)} | Balance: {formatUGX(balances[t.id].outstanding_balance)}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => handleLoadBalance(t.id)} className="tuula-btn-secondary" style={{ minHeight: 34, fontSize: 12 }}>
+                      Check Balance
+                    </button>
+                    {mode === "landlord" && t.status === "active" && (
+                      <button type="button" onClick={() => handleTerminateTenancy(t.id)} className="tuula-btn-secondary" style={{ minHeight: 34, fontSize: 12 }}>
+                        Close Out / Move-Out
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -497,35 +752,136 @@ export default function WorkspacePage() {
               <select required className="tuula-input" value={payTenancyId} onChange={(e) => setPayTenancyId(e.target.value)}>
                 <option value="">Select tenancy...</option>
                 {tenancies.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.property_title} ({t.unit_code})
-                  </option>
+                  <option key={t.id} value={t.id}>{t.property_title} ({t.unit_code})</option>
                 ))}
+              </select>
+              <select className="tuula-input" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                <option value="mtn_momo">MTN Mobile Money</option>
+                <option value="airtel_money">Airtel Money</option>
+                <option value="bank">Bank Transfer</option>
+                <option value="cash">Cash</option>
               </select>
               <input required type="number" min={1} className="tuula-input" placeholder="Amount (UGX)" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
               <input className="tuula-input" placeholder="Reference (e.g. MOMO-123)" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
-              <button type="submit" className="tuula-btn-primary">
-                Record Payment &amp; Issue Receipt
-              </button>
+              <button type="submit" className="tuula-btn-primary">Record Payment &amp; Issue Ordinary Receipt</button>
             </form>
           </section>
         </div>
       )}
 
       {tab === "maintenance" && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: 20 }}>
+          <section className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
+              <Wrench size={18} /> Maintenance Requests
+            </h2>
+            {maintenance.length === 0 ? (
+              <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>No maintenance requests.</p>
+            ) : (
+              maintenance.map((m) => (
+                <div key={m.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <strong>{m.title}</strong> ({m.category} &bull; {m.urgency}) &mdash; <span>{m.status}</span>
+                  </div>
+                  {mode === "landlord" && m.status !== "completed" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runAction(async () => {
+                          await apiFetch(`/maintenance/${m.id}/`, { method: "PATCH", body: JSON.stringify({ status: "completed" }) });
+                          await loadWorkspace();
+                        })
+                      }
+                      className="tuula-btn-secondary"
+                      style={{ minHeight: 34 }}
+                    >
+                      Complete
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </section>
+
+          <section className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Submit Maintenance Request</h2>
+            <form onSubmit={handleSubmitMaintenance} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <select required className="tuula-input" value={maintTenancyId} onChange={(e) => setMaintTenancyId(e.target.value)}>
+                <option value="">Select tenancy...</option>
+                {tenancies.map((t) => (
+                  <option key={t.id} value={t.id}>{t.property_title} ({t.unit_code})</option>
+                ))}
+              </select>
+              <input required className="tuula-input" placeholder="Issue title (e.g. Kitchen tap leaking)" value={maintTitle} onChange={(e) => setMaintTitle(e.target.value)} />
+              <textarea required rows={3} className="tuula-input" placeholder="Describe the issue..." value={maintDesc} onChange={(e) => setMaintDesc(e.target.value)} />
+              <button type="submit" className="tuula-btn-primary">Submit Request</button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {tab === "notifications" && (
         <div className="tuula-card" style={{ padding: 20 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
-            <Wrench size={18} /> Maintenance Requests
+          <h2 style={{ margin: "0 0 14px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
+            <Bell size={18} /> Notifications
           </h2>
-          {maintenance.length === 0 ? (
-            <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>No maintenance requests.</p>
+          {notifications.length === 0 ? (
+            <p style={{ color: "var(--text-secondary)" }}>You are all caught up.</p>
           ) : (
-            maintenance.map((m) => (
-              <div key={m.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 8 }}>
-                <strong>{m.title}</strong> ({m.category} &bull; {m.urgency}) &mdash; <span>{m.status}</span>
+            notifications.map((n) => (
+              <div key={n.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ fontWeight: n.read_at ? 500 : 700 }}>{n.title}</div>
+                  <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{n.body}</div>
+                </div>
+                {!n.read_at && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runAction(async () => {
+                        await apiFetch(`/notifications/${n.id}/read/`, { method: "POST" });
+                        await loadWorkspace();
+                      })
+                    }
+                    className="tuula-btn-secondary"
+                    style={{ minHeight: 34 }}
+                  >
+                    Mark Read
+                  </button>
+                )}
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {tab === "account" && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18, display: "flex", alignItems: "center", gap: 8 }}>
+            <KeyRound size={18} /> Active Sessions &amp; Security
+          </h2>
+          <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+            Email: {me.profile.email || "—"} &bull; Phone: {me.profile.phone_number || "—"}
+          </p>
+          {sessions.map((s) => (
+            <div key={s.id} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--border-subtle)", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 13 }}>Session #{s.id} &bull; Expires {new Date(s.expires_at).toLocaleDateString()}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  runAction(async () => {
+                    await apiFetch(`/auth/sessions/${s.id}/revoke/`, { method: "POST" });
+                    setToast(`Session #${s.id} revoked.`);
+                    await loadWorkspace();
+                  })
+                }
+                className="tuula-btn-secondary"
+                style={{ minHeight: 32 }}
+              >
+                Revoke
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

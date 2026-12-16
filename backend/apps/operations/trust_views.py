@@ -8,10 +8,12 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.operations.models import AuditEvent, ListingReport, ModerationAction, ModerationCase
-from apps.organisations.models import PlatformRoleAssignment
+from apps.organisations.models import Organisation, PlatformRoleAssignment
 from apps.organisations.services import user_has_property_permission
 from apps.properties.models import Listing, ListingStatusEvent
+from apps.tenancies.models import Tenancy
 
 
 def _require_moderator(user):
@@ -178,3 +180,25 @@ class ModerationAppealView(APIView):
             metadata={"listing_id": str(case.listing_id)},
         )
         return Response({"case_id": str(case.id), "case_status": case.status})
+
+
+class AdminPlatformOverviewView(APIView):
+    @extend_schema(responses={200: dict})
+    def get(self, request):
+        _require_moderator(request.user)
+        return Response(
+            {
+                "users_count": User.objects.count(),
+                "organisations_count": Organisation.objects.count(),
+                "published_listings_count": Listing.objects.filter(status=Listing.Status.PUBLISHED).count(),
+                "open_reports_count": ListingReport.objects.filter(
+                    status__in=[ListingReport.Status.SUBMITTED, ListingReport.Status.UNDER_REVIEW]
+                ).count(),
+                "active_tenancies_count": Tenancy.objects.filter(status=Tenancy.Status.ACTIVE).count(),
+                "recent_audit_events": list(
+                    AuditEvent.objects.order_by("-created_at")[:15].values(
+                        "id", "action", "resource_type", "resource_id", "created_at"
+                    )
+                ),
+            }
+        )

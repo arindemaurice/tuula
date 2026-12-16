@@ -133,10 +133,13 @@ class ListingPublicSerializer(serializers.ModelSerializer):
                 "checked_at": None,
                 "expires_at": None,
             }
+        profile = getattr(obj.advertiser_user, "profile", None)
+        display_name = profile.display_name if profile else (obj.advertiser_user.email or "Tuula Advertiser")
+        avatar_key = profile.avatar_key if profile else ""
         return {
             "user_id": str(obj.advertiser_user_id),
-            "display_name": obj.advertiser_user.profile.display_name,
-            "avatar_key": obj.advertiser_user.profile.avatar_key,
+            "display_name": display_name,
+            "avatar_key": avatar_key,
             "advertiser_type": obj.advertiser_type,
             "active_listings_count": active_count,
             "verification": ver_info,

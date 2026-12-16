@@ -131,14 +131,28 @@ class PublicListingSearchView(generics.ListAPIView):
         if bedrooms := params.get("bedrooms"):
             if bedrooms.isdigit():
                 qs = qs.filter(unit__bedrooms__gte=int(bedrooms))
+        if bathrooms := params.get("bathrooms"):
+            if bathrooms.isdigit():
+                qs = qs.filter(unit__bathrooms__gte=int(bathrooms))
+        if available_by := params.get("available_by"):
+            qs = qs.filter(available_from__lte=available_by.strip())
+        if amenity := params.get("amenity"):
+            qs = qs.filter(unit__property__amenities__contains=[amenity.strip()])
         if q := params.get("q"):
             q = q.strip()[:80]
             qs = qs.filter(
                 Q(headline__icontains=q)
                 | Q(description__icontains=q)
                 | Q(unit__property__neighbourhood__icontains=q)
+                | Q(unit__property__title__icontains=q)
             )
-        return qs
+        sort_param = params.get("sort", "newest")
+        sort_map = {
+            "newest": ("-published_at", "-created_at"),
+            "rent_asc": ("rent_amount", "-published_at"),
+            "rent_desc": ("-rent_amount", "-published_at"),
+        }
+        return qs.order_by(*sort_map.get(sort_param, ("-published_at", "-created_at")))
 
     def post(self, request, *args, **kwargs):
         if not request.user or not request.user.is_authenticated:

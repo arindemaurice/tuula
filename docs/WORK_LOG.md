@@ -1,5 +1,12 @@
 # Tuula Work Log
 
+## 2026-12-16 — Complete UI/UX & Product Experience Overhaul (Direct on `main`)
+- Audited repo and live Render deployment (`tuula-api` + `tuula-web`); hardened `ListingPublicSerializer` against missing `UserProfile`, added `bathrooms`/`amenity`/`available_by`/`sort` filters, added `/api/v1/admin/overview/`, and added GET cold-start retry in Next.js BFF proxy.
+- Redesigned Homepage (`/`): Kampala neighbourhood pills, min/max rent, beds/baths/amenity/date filters, sorting, pagination, saved searches, List/Area view toggle, and Save/Share actions on `PropertyCard`.
+- Upgraded Property Detail (`/listings/[id]`): full-screen image lightbox, Viewing request & Rental Application tabs, Save/Share/Report, Advertiser Identity Panel, Other Properties from Advertiser, and dedicated `/advertisers/[id]` profile page.
+- Upgraded `/workspace` (Role/Org Switcher, Tenant vs Landlord/Manager/Agent mode, Properties/Units/Listings/Grants, Enquiries, Viewings, Applications, Tenancies/Balances/Payments/Move-out, Maintenance, Notifications, Active Sessions) and `/moderation` (Super Admin overview + queue).
+- Verified `24/24` `pytest`, `tsc --noEmit` + `next build` (`14/14` routes), and `flutter test` (`1/1`).
+
 ## 2026-12-16 — Stage 20 Readiness: S3 Storage Adapter, Web Dockerfile & Operations Runbook
 - Added S3-compatible object storage adapter (`STORAGE_BACKEND=s3`) in `backend/apps/common/storage.py` and updated `backend/.env.example`.
 - Added `web/Dockerfile` and wired `web` service into `docker-compose.yml`.
