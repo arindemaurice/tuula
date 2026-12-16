@@ -141,17 +141,18 @@ A property can contain many rentable units. A unit can have many listings over t
 - Backups, error logging, and auditable administrative actions.
 - Tests for rent schedules, partial payments, balances, permissions, and tenancy date boundaries.
 
-## Suggested first-release architecture
+## Reviewed first-release architecture
 
-Proposed, not yet locked:
-- **Frontend:** Next.js and TypeScript.
-- **Backend:** Django and Django REST Framework.
+- **Website:** Next.js and TypeScript.
+- **Android, iOS and Windows:** Flutter.
+- **Backend:** Django and Django REST Framework, organised as a modular monolith.
 - **Database:** PostgreSQL.
-- **Background work:** a queue for reminders and scheduled tasks when needed.
-- **Media:** private object storage with controlled access.
-- **Integrations:** SMS/email first; Mobile Money and bank integrations after requirements validation.
+- **Background work:** introduce Redis and a worker when scheduled jobs and notifications require them; do not make them mandatory for the first marketplace slice.
+- **Media:** object storage with separate public listing media and private documents.
+- **API:** shared versioned REST API for every client.
+- **Integrations:** email/SMS first; Mobile Money and bank integrations after provider, security and compliance validation.
 
-The detailed architecture baseline is recorded in the architecture documents linked below. Deployment provider limits and external integrations must still be revalidated when implementation begins.
+This is the reviewed architecture baseline. Hosting adapters, provider limits and integration details must still pass deployment validation before production use.
 
 ## Architecture documentation
 
