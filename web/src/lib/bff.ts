@@ -1,11 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-export const BACKEND_API_URL =
-  (process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1").replace(
-    /\/$/,
-    ""
-  );
+const RAW_BACKEND_URL = (
+  process.env.API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://127.0.0.1:8000/api/v1"
+).replace(/\/$/, "");
+
+export const BACKEND_API_URL = RAW_BACKEND_URL.endsWith("/api/v1")
+  ? RAW_BACKEND_URL
+  : `${RAW_BACKEND_URL}/api/v1`;
 
 const IS_PROD = process.env.NODE_ENV === "production";
 
