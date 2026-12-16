@@ -134,7 +134,7 @@ A property can contain many rentable units. A unit can have many listings over t
 
 - Secure authentication and server-side role/permission checks.
 - Tenant and landlord data isolation.
-- Reliable financial calculations using decimal-safe money types and explicit currency (initially UGX).
+- Reliable financial calculations using integer monetary amounts and explicit currency (initially UGX); never use floating-point values.
 - Time-zone-aware dates and clearly defined rent due-date rules.
 - Search that remains usable on mobile and slower connections.
 - Accessible, responsive interface.
@@ -151,7 +151,20 @@ Proposed, not yet locked:
 - **Media:** private object storage with controlled access.
 - **Integrations:** SMS/email first; Mobile Money and bank integrations after requirements validation.
 
-The architecture should be confirmed against deployment cost, team familiarity, and integration needs before implementation begins.
+The detailed architecture baseline is recorded in the architecture documents linked below. Deployment provider limits and external integrations must still be revalidated when implementation begins.
+
+## Architecture documentation
+
+The reviewed technical baseline is documented separately:
+
+- [Master product roadmap](docs/MASTER_ROADMAP.md)
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [System architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Database design](docs/DATABASE_DESIGN.md)
+- [API specification](docs/API_SPECIFICATION.md)
+- [Security architecture](docs/SECURITY_ARCHITECTURE.md)
+- [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md)
+- [Architecture decision records](docs/ARCHITECTURE_DECISIONS.md)
 
 ## First discovery tasks
 
@@ -161,7 +174,7 @@ The architecture should be confirmed against deployment cost, team familiarity, 
 4. Define listing verification and dispute-handling rules.
 5. Confirm payment recording and receipt expectations.
 6. Turn the validated workflow into user stories and acceptance criteria.
-7. Only then finalise the technical architecture and begin implementation.
+7. Validate the architecture against the first user journeys before implementation.
 
 ## Working definition of success
 
