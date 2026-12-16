@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { apiFetch, AuthTokens, setStoredTokens } from "@/lib/api";
+import { bffAuth } from "@/lib/api";
 
 export default function LoginPage() {
   const [identifier, setIdentifier] = useState("");
@@ -15,11 +15,7 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ tokens: AuthTokens }>("/auth/login/", {
-        method: "POST",
-        body: JSON.stringify({ identifier, password }),
-      });
-      setStoredTokens(res.tokens);
+      await bffAuth("/api/auth/login", { identifier, password });
       window.location.href = "/workspace";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -84,8 +80,8 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p style={{ margin: "18px 0 0", fontSize: 13, color: "var(--text-secondary)", textAlign: "center" }}>
-          New to Tuula? <Link href="/register">Create an account</Link>
+        <p style={{ margin: "14px 0 0", fontSize: 13, color: "var(--text-secondary)", textAlign: "center" }}>
+          <Link href="/forgot-password">Forgot password?</Link> &bull; <Link href="/register">Create an account</Link>
         </p>
       </div>
     </div>

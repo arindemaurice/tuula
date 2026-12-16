@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Building2, LogOut, Moon, Sun, User } from "lucide-react";
-import { apiFetch, getStoredTokens, setStoredTokens } from "@/lib/api";
+import { bffAuth } from "@/lib/api";
 
 export function Navbar() {
   const [dark, setDark] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
-    setLoggedIn(Boolean(getStoredTokens()));
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((d) => setLoggedIn(Boolean(d.authenticated)))
+      .catch(() => setLoggedIn(false));
+
     const savedTheme = localStorage.getItem("tuula_theme");
     if (savedTheme === "dark") {
       document.documentElement.setAttribute("data-theme", "dark");
@@ -26,18 +30,11 @@ export function Navbar() {
   };
 
   const handleLogout = async () => {
-    const tokens = getStoredTokens();
-    if (tokens) {
-      try {
-        await apiFetch("/auth/logout/", {
-          method: "POST",
-          body: JSON.stringify({ refresh: tokens.refresh }),
-        });
-      } catch {
-        // clear locally even if token already expired
-      }
+    try {
+      await bffAuth("/api/auth/logout");
+    } catch {
+      // ignore
     }
-    setStoredTokens(null);
     setLoggedIn(false);
     window.location.href = "/";
   };

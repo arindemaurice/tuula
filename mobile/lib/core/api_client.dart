@@ -19,9 +19,20 @@ class TuulaApiClient {
     await _storage.write(key: 'tuula_refresh', value: refresh);
   }
 
+  Future<String?> getAccessToken() => _storage.read(key: 'tuula_access');
+
   Future<void> clearTokens() async {
     await _storage.delete(key: 'tuula_access');
     await _storage.delete(key: 'tuula_refresh');
+  }
+
+  Future<Map<String, String>> _authHeaders() async {
+    final token = await getAccessToken();
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
   }
 
   Future<Map<String, dynamic>> getListings({String? neighbourhood, int? maxRent}) async {
@@ -41,9 +52,8 @@ class TuulaApiClient {
   }
 
   Future<Map<String, dynamic>> login(String identifier, String password) async {
-    final uri = Uri.parse('$baseUrl/auth/login/');
     final res = await http.post(
-      uri,
+      Uri.parse('$baseUrl/auth/login/'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'identifier': identifier, 'password': password}),
     );
@@ -54,5 +64,43 @@ class TuulaApiClient {
     final tokens = data['tokens'] as Map<String, dynamic>;
     await saveTokens(tokens['access'] as String, tokens['refresh'] as String);
     return data;
+  }
+
+  Future<void> logout() async {
+    final refresh = await _storage.read(key: 'tuula_refresh');
+    final headers = await _authHeaders();
+    if (refresh != null) {
+      try {
+        await http.post(Uri.parse('$baseUrl/auth/logout/'), headers: headers, body: jsonEncode({'refresh': refresh}));
+      } catch (_) {}
+    }
+    await clearTokens();
+  }
+
+  Future<Map<String, dynamic>> getMe() async {
+    final res = await http.get(Uri.parse('$baseUrl/me/'), headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('Sign in required (${res.statusCode})');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getSavedListings() async {
+    final res = await http.get(Uri.parse('$baseUrl/me/saved-listings/'), headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('Sign in required (${res.statusCode})');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['results'] as List<dynamic>?) ?? [];
+  }
+
+  Future<List<dynamic>> getEnquiries() async {
+    final res = await http.get(Uri.parse('$baseUrl/enquiries/'), headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('Sign in required (${res.statusCode})');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['results'] as List<dynamic>?) ?? [];
+  }
+
+  Future<List<dynamic>> getTenancies() async {
+    final res = await http.get(Uri.parse('$baseUrl/tenancies/'), headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('Sign in required (${res.statusCode})');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['results'] as List<dynamic>?) ?? [];
   }
 }
