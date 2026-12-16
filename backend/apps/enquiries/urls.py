@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.enquiries.views import (
     ApplicationDecideView,
+    ApplicationDocumentDownloadView,
     ApplicationDocumentUploadView,
     ApplicationListCreateView,
     EnquiryListView,
@@ -21,5 +22,6 @@ urlpatterns = [
     path("listings/<uuid:listing_id>/applications/", ApplicationListCreateView.as_view(), name="listing-application-create"),
     path("applications/", ApplicationListCreateView.as_view(), name="application-list"),
     path("applications/<uuid:pk>/documents/", ApplicationDocumentUploadView.as_view(), name="application-doc-upload"),
+    path("applications/<uuid:pk>/documents/<uuid:doc_id>/download/", ApplicationDocumentDownloadView.as_view(), name="application-doc-download"),
     path("applications/<uuid:pk>/decide/", ApplicationDecideView.as_view(), name="application-decide"),
 ]

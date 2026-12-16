@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.operations.models import AuditEvent, ListingReport, ModerationAction, ModerationCase
 from apps.organisations.models import PlatformRoleAssignment
+from apps.organisations.services import user_has_property_permission
 from apps.properties.models import Listing, ListingStatusEvent
 
 
@@ -143,3 +144,37 @@ class ModerationDecisionView(APIView):
             metadata={"listing_id": str(listing.id)},
         )
         return Response({"case_id": str(case.id), "case_status": case.status, "listing_status": listing.status})
+
+
+class ModerationAppealView(APIView):
+    @extend_schema(request=dict, responses={200: dict})
+    @transaction.atomic
+    def post(self, request, case_id):
+        case = get_object_or_404(ModerationCase, id=case_id)
+        if not user_has_property_permission(request.user, case.listing.unit.property, "listing.manage"):
+            raise PermissionDenied("Only the authorised advertiser can appeal this case.")
+        appeal_notes = (request.data.get("appeal_notes") or "").strip()
+        if not appeal_notes:
+            raise ValidationError({"appeal_notes": "Appeal explanation is required."})
+
+        ModerationAction.objects.create(
+            case=case,
+            action_type="appeal",
+            actor=request.user,
+            rationale="Advertiser submitted appeal",
+            appeal_notes=appeal_notes,
+        )
+        case.status = "appealed"
+        case.save(update_fields=["status", "updated_at"])
+        if case.report:
+            case.report.status = ListingReport.Status.APPEALED
+            case.report.save(update_fields=["status", "updated_at"])
+
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="moderation.appealed",
+            resource_type="moderation_case",
+            resource_id=str(case.id),
+            metadata={"listing_id": str(case.listing_id)},
+        )
+        return Response({"case_id": str(case.id), "case_status": case.status})

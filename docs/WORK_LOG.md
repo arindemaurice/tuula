@@ -1,5 +1,10 @@
 # Tuula Work Log
 
+## 2026-12-16 — Phase 2 Hardening, Appeals, Private Downloads & Web Pages
+- Closed `SEC-008` with `TuulaTokenRefreshView` (blocks suspended users) and added `/auth/password-reset/request/` + `/confirm/` (blacklists all outstanding refresh tokens).
+- Added `/api/v1/moderation/<case_id>/appeal/` and authenticated `/api/v1/applications/<pk>/documents/<doc_id>/download/` with audit logging.
+- Added `/saved` and `/moderation` pages to `web/` and verified `next build` (`8/8` routes) and `22/22` backend `pytest` tests passing.
+
 ## 2026-12-16 — Stages 17–19: Integration, Security Audit & Deployment Readiness
 - Added `seed_demo` management command (`apps/common/management/commands/seed_demo.py`) for synthetic Kampala demo data.
 - Verified live Django HTTP server responses (`200 OK` on `/api/v1/health/live/` and `/api/v1/listings/`).

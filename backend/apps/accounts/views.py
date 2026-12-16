@@ -1,17 +1,27 @@
+from datetime import timedelta
+import secrets
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.accounts.models import ContactVerification, User, normalize_uganda_phone
 from apps.accounts.serializers import (
     ContactVerificationConfirmSerializer,
     ContactVerificationRequestSerializer,
     LoginSerializer,
     RegisterSerializer,
     UserProfileSerializer,
+    _sha256,
 )
 from apps.operations.models import AuditEvent
 from apps.organisations.models import OrganisationMembership
@@ -147,3 +157,121 @@ class ContactVerificationConfirmView(APIView):
         serializer.is_valid(raise_exception=True)
         record = serializer.confirm(request.user)
         return Response({"channel": record.channel, "verified_at": record.verified_at, "status": record.state})
+
+
+class TuulaTokenRefreshView(TokenRefreshView):
+    """Reject refresh attempts for suspended or deactivated accounts (SEC-008)."""
+
+    def post(self, request, *args, **kwargs):
+        raw_refresh = request.data.get("refresh")
+        if raw_refresh:
+            try:
+                token = RefreshToken(raw_refresh)
+                user = User.objects.filter(id=token.get("user_id")).first()
+                if not user or user.status != User.Status.ACTIVE or not user.is_active:
+                    return Response(
+                        {"detail": "Account is suspended or inactive."},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+            except TokenError:
+                pass
+        return super().post(request, *args, **kwargs)
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    @extend_schema(request=dict, responses={200: dict})
+    def post(self, request):
+        identifier = (request.data.get("identifier") or "").strip()
+        user = None
+        channel = ContactVerification.Channel.EMAIL
+        dest = identifier.lower()
+        if "@" in identifier:
+            user = User.objects.filter(email=dest, status=User.Status.ACTIVE).first()
+        elif identifier:
+            try:
+                dest = normalize_uganda_phone(identifier)
+                channel = ContactVerification.Channel.PHONE
+                user = User.objects.filter(phone_number=dest, status=User.Status.ACTIVE).first()
+            except DjangoValidationError:
+                user = None
+
+        if user:
+            # Invalidate prior pending reset codes on this channel
+            ContactVerification.objects.filter(
+                user=user, channel=channel, state=ContactVerification.State.PENDING
+            ).update(state=ContactVerification.State.EXPIRED)
+            raw_code = f"{secrets.randbelow(900000) + 100000}"
+            ContactVerification.objects.create(
+                user=user,
+                channel=channel,
+                destination_hash=_sha256(dest),
+                code_hash=_sha256(raw_code),
+                expires_at=timezone.now() + timedelta(minutes=15),
+            )
+        return Response({"status": "If an active account matches, a reset code has been issued."})
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    @extend_schema(request=dict, responses={200: dict})
+    def post(self, request):
+        identifier = (request.data.get("identifier") or "").strip()
+        code = (request.data.get("code") or "").strip()
+        new_password = request.data.get("new_password") or ""
+
+        user = None
+        if "@" in identifier:
+            user = User.objects.filter(email=identifier.lower(), status=User.Status.ACTIVE).first()
+        elif identifier:
+            try:
+                user = User.objects.filter(
+                    phone_number=normalize_uganda_phone(identifier), status=User.Status.ACTIVE
+                ).first()
+            except DjangoValidationError:
+                user = None
+
+        if not user:
+            raise ValidationError("Invalid reset code or account.")
+
+        record = (
+            ContactVerification.objects.filter(user=user, state=ContactVerification.State.PENDING)
+            .order_by("-created_at")
+            .first()
+        )
+        if not record or record.is_expired() or record.code_hash != _sha256(code):
+            if record and not record.is_expired():
+                record.attempts += 1
+                if record.attempts >= 5:
+                    record.state = ContactVerification.State.FAILED
+                record.save(update_fields=["attempts", "state", "updated_at"])
+            raise ValidationError("Invalid or expired reset code.")
+
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)})
+
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+        record.state = ContactVerification.State.VERIFIED
+        record.verified_at = timezone.now()
+        record.save(update_fields=["state", "verified_at", "updated_at"])
+
+        # Revoke all existing refresh tokens for this user
+        for tok in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=tok)
+
+        AuditEvent.objects.create(
+            actor=user,
+            action="account.password_reset",
+            resource_type="user",
+            resource_id=str(user.id),
+        )
+        return Response({"status": "password_reset_complete"})

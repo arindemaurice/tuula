@@ -7,12 +7,18 @@ from apps.operations.ops_views import (
     NotificationListView,
     NotificationReadView,
 )
-from apps.operations.trust_views import ModerationDecisionView, ModerationQueueView, ReportListingView
+from apps.operations.trust_views import (
+    ModerationAppealView,
+    ModerationDecisionView,
+    ModerationQueueView,
+    ReportListingView,
+)
 
 urlpatterns = [
     path("listings/<uuid:listing_id>/reports/", ReportListingView.as_view(), name="listing-report-create"),
     path("admin/reports/", ModerationQueueView.as_view(), name="admin-moderation-queue"),
     path("admin/moderation/<uuid:case_id>/decide/", ModerationDecisionView.as_view(), name="admin-moderation-decide"),
+    path("moderation/<uuid:case_id>/appeal/", ModerationAppealView.as_view(), name="moderation-appeal"),
     path("tenancies/<uuid:tenancy_id>/maintenance/", MaintenanceListCreateView.as_view(), name="tenancy-maintenance"),
     path("maintenance/", MaintenanceListCreateView.as_view(), name="maintenance-list"),
     path("maintenance/<uuid:pk>/", MaintenanceUpdateStatusView.as_view(), name="maintenance-update"),
