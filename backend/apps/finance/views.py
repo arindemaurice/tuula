@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.finance.models import Expense, Payment, Receipt, RentCharge
 from apps.finance.services import compute_tenancy_balance, record_manual_payment, reverse_payment
-from apps.organisations.services import get_accessible_properties
+from apps.organisations.services import get_accessible_properties, user_has_property_permission
 from apps.properties.models import Property
 from apps.tenancies.models import Tenancy
 
@@ -65,8 +65,8 @@ class TenancyChargesView(APIView):
 
     @extend_schema(request=RentChargeSerializer, responses={201: RentChargeSerializer})
     def post(self, request, tenancy_id):
-        tenancy, is_manager = _require_tenancy_read(request.user, tenancy_id)
-        if not is_manager:
+        tenancy, _ = _require_tenancy_read(request.user, tenancy_id)
+        if not user_has_property_permission(request.user, tenancy.unit.property, "finance.record"):
             raise PermissionDenied("Only authorised landlords/managers can create rent charges.")
         serializer = RentChargeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -84,8 +84,8 @@ class TenancyBalanceView(APIView):
 class ManualPaymentCreateView(APIView):
     @extend_schema(request=dict, responses={201: PaymentSerializer})
     def post(self, request, tenancy_id):
-        tenancy, is_manager = _require_tenancy_read(request.user, tenancy_id)
-        if not is_manager:
+        tenancy, _ = _require_tenancy_read(request.user, tenancy_id)
+        if not user_has_property_permission(request.user, tenancy.unit.property, "finance.record"):
             raise PermissionDenied("Only authorised landlords/managers can record manual payments.")
         idem_key = request.headers.get("Idempotency-Key") or request.data.get("idempotency_key")
         if not idem_key:
@@ -115,7 +115,7 @@ class ReversePaymentView(APIView):
     @extend_schema(request=dict, responses={200: dict})
     def post(self, request, payment_id):
         payment = get_object_or_404(Payment, id=payment_id)
-        if not get_accessible_properties(request.user).filter(id=payment.tenancy.unit.property_id).exists():
+        if not user_has_property_permission(request.user, payment.tenancy.unit.property, "finance.reverse"):
             raise PermissionDenied("Not authorised to reverse this payment.")
         try:
             rev = reverse_payment(
@@ -135,6 +135,8 @@ class PropertyExpenseView(APIView):
     @extend_schema(request=ExpenseSerializer, responses={201: ExpenseSerializer})
     def post(self, request, property_id):
         prop = get_object_or_404(get_accessible_properties(request.user), id=property_id)
+        if not user_has_property_permission(request.user, prop, "expense.manage"):
+            raise PermissionDenied("Not authorised to record expenses on this property.")
         serializer = ExpenseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         exp = serializer.save(property=prop, recorded_by=request.user, currency="UGX")

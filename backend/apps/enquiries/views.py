@@ -14,7 +14,7 @@ from apps.common.storage import store_private_document
 from apps.enquiries.models import Application, ApplicationDocument, Enquiry, EnquiryMessage, Viewing
 from apps.enquiries.serializers import EnquiryMessageSerializer, EnquirySerializer
 from apps.operations.models import AuditEvent, Notification
-from apps.organisations.services import get_accessible_properties
+from apps.organisations.services import get_accessible_properties, user_has_property_permission
 from apps.properties.models import Listing
 
 
@@ -135,11 +135,16 @@ class ViewingActionView(APIView):
     @extend_schema(request=dict, responses={200: ViewingSerializer})
     def patch(self, request, pk):
         viewing = get_object_or_404(Viewing, id=pk)
-        accessible_props = get_accessible_properties(request.user)
-        is_advertiser = accessible_props.filter(id=viewing.listing.unit.property_id).exists()
+        is_advertiser = user_has_property_permission(request.user, viewing.listing.unit.property, "viewing.manage")
         is_requester = viewing.requester_id == request.user.id
         if not (is_advertiser or is_requester):
             raise PermissionDenied("Not authorised for this viewing.")
+
+        if viewing.status in (Viewing.Status.COMPLETED, Viewing.Status.CANCELLED, Viewing.Status.DECLINED):
+            return Response(
+                {"detail": f"Cannot transition viewing from terminal status '{viewing.status}'."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         new_status = request.data.get("status")
         if new_status == Viewing.Status.CANCELLED and (is_requester or is_advertiser):
@@ -210,7 +215,12 @@ class ApplicationDecideView(APIView):
     @transaction.atomic
     def post(self, request, pk):
         app = get_object_or_404(Application, id=pk)
-        accessible_props = get_accessible_properties(request.user)
+        if app.status not in (Application.Status.SUBMITTED, Application.Status.UNDER_REVIEW):
+            return Response(
+                {"detail": f"Application in '{app.status}' state can no longer be modified."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
         decision = request.data.get("decision")
         reason = (request.data.get("reason") or "").strip()
 
@@ -219,7 +229,7 @@ class ApplicationDecideView(APIView):
                 raise PermissionDenied("Only the applicant can withdraw.")
             app.status = Application.Status.WITHDRAWN
         elif decision in (Application.Status.APPROVED, Application.Status.REJECTED):
-            if not accessible_props.filter(id=app.unit.property_id).exists():
+            if not user_has_property_permission(request.user, app.unit.property, "application.decide"):
                 raise PermissionDenied("Only authorised property managers/landlords can decide.")
             app.status = decision
         else:

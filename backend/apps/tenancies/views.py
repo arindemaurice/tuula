@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.common.storage import store_private_document
 from apps.enquiries.models import Application
-from apps.organisations.services import get_accessible_properties
+from apps.organisations.services import get_accessible_properties, user_has_property_permission
 from apps.tenancies.models import Agreement, Inspection, Tenancy
 from apps.tenancies.services import TenancyOverlapError, activate_tenancy
 
@@ -70,7 +70,7 @@ class AcceptApplicationToTenancyView(APIView):
     @extend_schema(request=dict, responses={201: TenancySerializer})
     def post(self, request, application_id):
         app = get_object_or_404(Application, id=application_id)
-        if not get_accessible_properties(request.user).filter(id=app.unit.property_id).exists():
+        if not user_has_property_permission(request.user, app.unit.property, "tenancy.manage"):
             raise PermissionDenied("Not authorised to create a tenancy for this property.")
         if app.status != Application.Status.APPROVED:
             raise ValidationError("Application must be approved before activating a tenancy.")
@@ -83,16 +83,26 @@ class AcceptApplicationToTenancyView(APIView):
                 raise ValidationError({"end_date": "Invalid date format. Use YYYY-MM-DD."})
 
         try:
+            rent_amount = int(request.data.get("rent_amount", app.unit.default_rent_amount))
+            deposit_amount = int(request.data.get("deposit_amount", app.unit.default_deposit_amount))
+            due_day = int(request.data.get("due_day", 1))
+        except (TypeError, ValueError):
+            raise ValidationError("rent_amount, deposit_amount, and due_day must be integers.")
+
+        if rent_amount < 0 or deposit_amount < 0 or not (1 <= due_day <= 31):
+            raise ValidationError("Amounts must be non-negative and due_day must be between 1 and 31.")
+
+        try:
             tenancy = activate_tenancy(
                 unit=app.unit,
                 lessor_organisation=app.unit.property.organisation,
                 primary_tenant=app.applicant,
                 start_date=app.preferred_move_in,
                 end_date=parsed_end_date,
-                rent_amount=int(request.data.get("rent_amount", app.unit.default_rent_amount)),
-                deposit_amount=int(request.data.get("deposit_amount", app.unit.default_deposit_amount)),
+                rent_amount=rent_amount,
+                deposit_amount=deposit_amount,
                 rent_frequency=app.unit.rent_frequency,
-                due_day=int(request.data.get("due_day", 1)),
+                due_day=due_day,
                 created_by=request.user,
                 application=app,
             )
@@ -110,7 +120,7 @@ class AgreementUploadView(APIView):
     @extend_schema(request=dict, responses={201: AgreementSerializer})
     def post(self, request, tenancy_id):
         tenancy = get_object_or_404(Tenancy, id=tenancy_id)
-        if not get_accessible_properties(request.user).filter(id=tenancy.unit.property_id).exists():
+        if not user_has_property_permission(request.user, tenancy.unit.property, "tenancy.manage"):
             raise PermissionDenied("Only authorised property managers/landlords can upload agreements.")
         file_obj = request.FILES.get("file")
         if not file_obj:

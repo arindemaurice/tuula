@@ -13,8 +13,12 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.common.storage import sanitize_and_store_public_image
 from apps.operations.models import AuditEvent
-from apps.organisations.models import OrganisationMembership
-from apps.organisations.services import get_accessible_properties, user_can_access_property
+from apps.organisations.models import MembershipRole, OrganisationMembership
+from apps.organisations.services import (
+    get_accessible_properties,
+    user_can_access_property,
+    user_has_property_permission,
+)
 from apps.properties.models import Listing, ListingMedia, ListingStatusEvent, Property, SavedListing, Unit
 from apps.properties.serializers import (
     ListingMediaSerializer,
@@ -36,13 +40,19 @@ class PropertyListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         org = serializer.validated_data["organisation"]
-        is_member = OrganisationMembership.objects.filter(
+        membership = OrganisationMembership.objects.filter(
             user=self.request.user,
             organisation=org,
             status=OrganisationMembership.Status.ACTIVE,
-        ).exists()
-        if not is_member:
-            raise PermissionDenied("You are not an active member of this organisation.")
+        ).first()
+        if not membership or not membership.roles.filter(
+            role_code__in=[
+                MembershipRole.RoleCode.OWNER,
+                MembershipRole.RoleCode.ADMIN,
+                MembershipRole.RoleCode.MANAGER,
+            ]
+        ).exists():
+            raise PermissionDenied("Only organisation owners, admins, or managers can register properties.")
         prop = serializer.save(created_by=self.request.user)
         AuditEvent.objects.create(
             actor=self.request.user,
@@ -61,6 +71,11 @@ class PropertyDetailView(generics.RetrieveUpdateAPIView):
             return Property.objects.none()
         return get_accessible_properties(self.request.user)
 
+    def perform_update(self, serializer):
+        if not user_has_property_permission(self.request.user, serializer.instance, "property.edit"):
+            raise PermissionDenied("You do not have permission to edit this property.")
+        serializer.save()
+
 
 class PropertyUnitsView(generics.ListCreateAPIView):
     serializer_class = UnitSerializer
@@ -73,6 +88,8 @@ class PropertyUnitsView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         prop = get_object_or_404(get_accessible_properties(self.request.user), id=self.kwargs["pk"])
+        if not user_has_property_permission(self.request.user, prop, "unit.manage"):
+            raise PermissionDenied("You do not have permission to manage units on this property.")
         try:
             serializer.save(property=prop)
         except IntegrityError:
@@ -121,7 +138,7 @@ class PublicListingSearchView(generics.ListAPIView):
         serializer = ListingWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         unit = serializer.validated_data["unit"]
-        if not user_can_access_property(request.user, unit.property):
+        if not user_has_property_permission(request.user, unit.property, "listing.manage"):
             raise PermissionDenied("You do not have permission to advertise this unit.")
         listing = serializer.save(
             advertiser_user=request.user,
@@ -151,7 +168,7 @@ class ListingPublishView(APIView):
     @transaction.atomic
     def post(self, request, pk):
         listing = get_object_or_404(Listing, id=pk)
-        if not user_can_access_property(request.user, listing.unit.property):
+        if not user_has_property_permission(request.user, listing.unit.property, "listing.manage"):
             raise PermissionDenied("You do not have permission to publish this listing.")
         if listing.status in (Listing.Status.SUSPENDED, Listing.Status.REJECTED, Listing.Status.REMOVED):
             return Response(
@@ -184,7 +201,7 @@ class ListingMediaUploadView(APIView):
     @extend_schema(request=dict, responses={201: ListingMediaSerializer})
     def post(self, request, pk):
         listing = get_object_or_404(Listing, id=pk)
-        if not user_can_access_property(request.user, listing.unit.property):
+        if not user_has_property_permission(request.user, listing.unit.property, "listing.manage"):
             raise PermissionDenied("You do not have permission to upload media to this listing.")
         file_obj = request.FILES.get("file")
         if not file_obj:
@@ -210,7 +227,12 @@ class AdvertiserPublicProfileView(APIView):
 
     @extend_schema(responses={200: dict})
     def get(self, request, user_id):
-        advertiser = get_object_or_404(User.objects.select_related("profile"), id=user_id)
+        advertiser = get_object_or_404(
+            User.objects.select_related("profile"),
+            id=user_id,
+            status=User.Status.ACTIVE,
+            is_active=True,
+        )
         listings = Listing.objects.filter(
             advertiser_user=advertiser, status=Listing.Status.PUBLISHED
         ).select_related("unit__property", "advertiser_user__profile")
