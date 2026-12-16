@@ -89,6 +89,9 @@ export function Navbar() {
           <Link href="/" className="tuula-btn-secondary" style={{ borderColor: "transparent" }}>
             Discover
           </Link>
+          <Link href="/saved" className="tuula-btn-secondary" style={{ borderColor: "transparent" }}>
+            Saved
+          </Link>
           <Link href="/workspace" className="tuula-btn-secondary">
             Landlord &amp; Tenant Portal
           </Link>

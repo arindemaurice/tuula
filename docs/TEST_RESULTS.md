@@ -17,3 +17,4 @@
 | 18 | Security & Dependency Audit | `pytest`, `check --deploy`, `pip check`, `npm audit --omit=dev` | Passed (`18/18`, `0 vulns`) | SQLi/XSS/rate-limit `429` tests pass; `0` Django security warnings; `next@16.5.2` resolved `SEC-001` |
 | 19 (Web) | Next.js 16.5.2 Build | `npm.cmd run typecheck && npm.cmd run build` | Passed | 0 TypeScript errors; all routes compiled after security upgrade |
 | Pentest | Loophole & Hardening Regression | `.\.venv\Scripts\pytest.exe` | Passed (`20/20`) | Agent/caretaker vertical escalation blocked (`403`), terminal state guards (`409`), fuzzing (`400`), payment reversal reopens `RentCharge` |
+| Phase 2 | Auth, Private Docs, Appeals & Web | `.\.venv\Scripts\pytest.exe` & `npm.cmd run build` | Passed (`22/22` backend, `8/8` web routes) | `SEC-008` closed, password reset revokes tokens, private doc download auth (`403`/`200`), moderation appeal, `/saved` & `/moderation` pages built |

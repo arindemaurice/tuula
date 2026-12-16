@@ -1,6 +1,9 @@
+from pathlib import Path
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -208,6 +211,28 @@ class ApplicationDocumentUploadView(APIView):
             uploaded_by=request.user,
         )
         return Response(ApplicationDocumentSerializer(doc).data, status=status.HTTP_201_CREATED)
+
+
+class ApplicationDocumentDownloadView(APIView):
+    @extend_schema(responses={200: bytes})
+    def get(self, request, pk, doc_id):
+        app = get_object_or_404(Application, id=pk)
+        is_applicant = app.applicant_id == request.user.id
+        is_reviewer = user_has_property_permission(request.user, app.unit.property, "application.decide")
+        if not (is_applicant or is_reviewer):
+            raise PermissionDenied("Not authorised to download this private document.")
+        doc = get_object_or_404(ApplicationDocument, id=doc_id, application=app)
+        file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / doc.storage_key).resolve()
+        root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
+        if not str(file_path).startswith(str(root_path)) or not file_path.exists():
+            return Response({"detail": "Document file not found."}, status=status.HTTP_404_NOT_FOUND)
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="document.downloaded",
+            resource_type="application_document",
+            resource_id=str(doc.id),
+        )
+        return FileResponse(open(file_path, "rb"), as_attachment=True, filename=file_path.name, content_type=doc.mime_type)
 
 
 class ApplicationDecideView(APIView):
