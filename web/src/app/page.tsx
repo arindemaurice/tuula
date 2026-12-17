@@ -1,38 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, BookmarkCheck, ChevronLeft, ChevronRight, List, Map as MapIcon, Search, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  BadgeCheck,
+  BedDouble,
+  Building,
+  Building2,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Home,
+  Search,
+  ShieldCheck,
+  Store,
+  Users,
+} from "lucide-react";
 import { apiFetch, formatUGX, ListingItem, PaginatedResponse } from "@/lib/api";
 import { PropertyCard } from "@/components/PropertyCard";
 
-const PROPERTY_TYPES = [
-  { value: "", label: "All categories" },
-  { value: "single_room", label: "Single Room" },
-  { value: "bedsitter", label: "Bedsitter" },
-  { value: "muzigo", label: "Muzigo / Tenement" },
-  { value: "apartment", label: "Apartment" },
-  { value: "house", label: "Residential House" },
-  { value: "hostel", label: "Hostel" },
-  { value: "shared", label: "Shared Accommodation" },
-  { value: "commercial", label: "Commercial" },
+const CATEGORIES = [
+  { value: "single_room", label: "Single Rooms", icon: BedDouble },
+  { value: "bedsitter", label: "Bedsitters", icon: Home },
+  { value: "muzigo", label: "Muzigo", icon: Building },
+  { value: "apartment", label: "Apartments", icon: Building2 },
+  { value: "house", label: "Houses", icon: Home },
+  { value: "hostel", label: "Hostels", icon: GraduationCap },
+  { value: "shared", label: "Shared", icon: Users },
+  { value: "commercial", label: "Commercial", icon: Store },
 ];
 
-const KAMPALA_AREAS = ["", "Ntinda", "Bukoto", "Kololo", "Naguru", "Bugolobi", "Muyenga", "Kisaasi", "Naalya", "Kira"];
-
-const AMENITY_OPTIONS = [
-  { value: "", label: "Any amenity" },
-  { value: "water", label: "NWSC Water" },
-  { value: "security", label: "24/7 Security" },
-  { value: "parking", label: "Parking" },
-  { value: "yaka_prepaid", label: "Prepaid Yaka" },
-];
-
-interface SavedSearchPreset {
-  label: string;
-  neighbourhood: string;
-  propertyType: string;
-  maxRent: string;
-}
+const KAMPALA_AREAS = ["Ntinda", "Bukoto", "Kololo", "Naguru", "Bugolobi", "Muyenga", "Kisaasi", "Naalya", "Kira"];
 
 export default function DiscoveryPage() {
   const [listings, setListings] = useState<ListingItem[]>([]);
@@ -43,42 +43,21 @@ export default function DiscoveryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [q, setQ] = useState("");
   const [neighbourhood, setNeighbourhood] = useState("");
   const [propertyType, setPropertyType] = useState("");
   const [minRent, setMinRent] = useState("");
   const [maxRent, setMaxRent] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
-  const [bathrooms, setBathrooms] = useState("");
-  const [amenity, setAmenity] = useState("");
-  const [availableBy, setAvailableBy] = useState("");
   const [sort, setSort] = useState("newest");
-  const [viewMode, setViewMode] = useState<"list" | "map">("list");
-  const [savedSearches, setSavedSearches] = useState<SavedSearchPreset[]>([]);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("tuula_saved_searches");
-      if (raw) setSavedSearches(JSON.parse(raw));
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const loadListings = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams();
     params.set("page", String(page));
-    if (q.trim()) params.set("q", q.trim());
     if (neighbourhood.trim()) params.set("neighbourhood", neighbourhood.trim());
     if (propertyType) params.set("property_type", propertyType);
     if (minRent.trim()) params.set("min_rent", minRent.trim());
     if (maxRent.trim()) params.set("max_rent", maxRent.trim());
-    if (bedrooms) params.set("bedrooms", bedrooms);
-    if (bathrooms) params.set("bathrooms", bathrooms);
-    if (amenity) params.set("amenity", amenity);
-    if (availableBy) params.set("available_by", availableBy);
     if (sort) params.set("sort", sort);
 
     try {
@@ -92,349 +71,437 @@ export default function DiscoveryPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, q, neighbourhood, propertyType, minRent, maxRent, bedrooms, bathrooms, amenity, availableBy, sort]);
+  }, [page, neighbourhood, propertyType, minRent, maxRent, sort]);
 
   useEffect(() => {
     loadListings();
   }, [loadListings]);
 
-  const handleSaveSearch = () => {
-    const label = [neighbourhood || "Kampala", propertyType || "All types", maxRent ? `<= ${formatUGX(Number(maxRent))}` : ""]
-      .filter(Boolean)
-      .join(" • ");
-    const next = [{ label, neighbourhood, propertyType, maxRent }, ...savedSearches.slice(0, 3)];
-    setSavedSearches(next);
-    localStorage.setItem("tuula_saved_searches", JSON.stringify(next));
-  };
-
-  const resetFilters = () => {
-    setQ("");
-    setNeighbourhood("");
-    setPropertyType("");
-    setMinRent("");
-    setMaxRent("");
-    setBedrooms("");
-    setBathrooms("");
-    setAmenity("");
-    setAvailableBy("");
-    setSort("newest");
-    setPage(1);
-  };
+  const affordableListings = useMemo(() => listings.filter((l) => l.rent_amount <= 800000), [listings]);
+  const premiumListings = useMemo(() => listings.filter((l) => l.rent_amount > 800000), [listings]);
+  const verifiedAdvertisers = useMemo(() => {
+    const map = new Map<string, ListingItem["advertiser"]>();
+    for (const l of listings) {
+      if (l.advertiser.verification.is_verified && !map.has(l.advertiser.user_id)) {
+        map.set(l.advertiser.user_id, l.advertiser);
+      }
+    }
+    return Array.from(map.values());
+  }, [listings]);
 
   return (
-    <div className="tuula-container" style={{ paddingTop: 24 }}>
-      {/* Hero Discovery & Search */}
-      <section className="tuula-card" style={{ padding: 24, marginBottom: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-          <div>
-            <h1 style={{ margin: "0 0 6px", fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>
-              Smarter Renting in Kampala &amp; Across Uganda
-            </h1>
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15 }}>
-              Discover available single rooms, bedsitters, muzigo, apartments, and houses linked to verified landlords and authorised agents.
-            </p>
-          </div>
-          <button type="button" onClick={handleSaveSearch} className="tuula-btn-secondary" style={{ minHeight: 38 }}>
-            <BookmarkCheck size={16} /> Save Search
-          </button>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPage(1);
-            loadListings();
-          }}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            gap: 10,
-            alignItems: "end",
-          }}
-        >
-          <div>
-            <label htmlFor="search-q" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-              Keyword
-            </label>
-            <input
-              id="search-q"
-              className="tuula-input"
-              placeholder="e.g. 2BR, gated, water"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="search-area" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-              Neighbourhood
-            </label>
-            <input
-              id="search-area"
-              className="tuula-input"
-              placeholder="Ntinda, Bukoto..."
-              value={neighbourhood}
-              onChange={(e) => setNeighbourhood(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="search-type" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-              Category
-            </label>
-            <select
-              id="search-type"
-              className="tuula-input"
-              value={propertyType}
-              onChange={(e) => {
-                setPropertyType(e.target.value);
-                setPage(1);
-              }}
-            >
-              {PROPERTY_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="search-min" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-              Min Rent (UGX)
-            </label>
-            <input
-              id="search-min"
-              type="number"
-              min={0}
-              step={50000}
-              className="tuula-input"
-              placeholder="150,000"
-              value={minRent}
-              onChange={(e) => setMinRent(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="search-max" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-              Max Rent (UGX)
-            </label>
-            <input
-              id="search-max"
-              type="number"
-              min={0}
-              step={50000}
-              className="tuula-input"
-              placeholder="2,000,000"
-              value={maxRent}
-              onChange={(e) => setMaxRent(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="tuula-btn-primary">
-            <Search size={16} /> Search
-          </button>
-        </form>
-
-        {/* Secondary Filters */}
+    <div>
+      {/* Hero Section with Background Image & Overlay */}
+      <section
+        id="search"
+        style={{
+          position: "relative",
+          backgroundImage: "url(/images/hero-kampala-apartment.jpg)",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          padding: "56px 16px",
+        }}
+      >
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-            gap: 10,
-            marginTop: 12,
-            paddingTop: 12,
-            borderTop: "1px solid var(--border-subtle)",
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(110deg, rgba(15, 37, 68, 0.90) 0%, rgba(15, 37, 68, 0.72) 100%)",
           }}
-        >
-          <select className="tuula-input" aria-label="Bedrooms" value={bedrooms} onChange={(e) => { setBedrooms(e.target.value); setPage(1); }}>
-            <option value="">Any bedrooms</option>
-            <option value="1">1+ bedrooms</option>
-            <option value="2">2+ bedrooms</option>
-            <option value="3">3+ bedrooms</option>
-          </select>
-          <select className="tuula-input" aria-label="Bathrooms" value={bathrooms} onChange={(e) => { setBathrooms(e.target.value); setPage(1); }}>
-            <option value="">Any bathrooms</option>
-            <option value="1">1+ bathrooms</option>
-            <option value="2">2+ bathrooms</option>
-          </select>
-          <select className="tuula-input" aria-label="Amenity" value={amenity} onChange={(e) => { setAmenity(e.target.value); setPage(1); }}>
-            {AMENITY_OPTIONS.map((a) => (
-              <option key={a.value} value={a.value}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
-            aria-label="Available by"
-            className="tuula-input"
-            value={availableBy}
-            onChange={(e) => { setAvailableBy(e.target.value); setPage(1); }}
-          />
-          <select className="tuula-input" aria-label="Sort listings" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
-            <option value="newest">Sort: Recently Added</option>
-            <option value="rent_asc">Sort: Rent Low to High</option>
-            <option value="rent_desc">Sort: Rent High to Low</option>
-          </select>
-        </div>
-
-        {/* Kampala Neighbourhood Discovery Pills */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14, alignItems: "center" }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>Kampala Areas:</span>
-          {KAMPALA_AREAS.map((area) => (
-            <button
-              key={area || "all"}
-              type="button"
-              onClick={() => {
-                setNeighbourhood(area);
-                setPage(1);
+        />
+        <div className="tuula-container" style={{ position: "relative", zIndex: 2, color: "#ffffff" }}>
+          <div style={{ maxWidth: 740 }}>
+            <span
+              style={{
+                display: "inline-block",
+                padding: "4px 12px",
+                borderRadius: 9999,
+                background: "rgba(6, 182, 212, 0.2)",
+                color: "var(--brand-cyan)",
+                fontSize: 12,
+                fontWeight: 700,
+                marginBottom: 12,
               }}
-              className={`tuula-pill ${neighbourhood.toLowerCase() === area.toLowerCase() ? "tuula-pill-active" : ""}`}
             >
-              {area || "All Areas"}
-            </button>
-          ))}
-        </div>
+              UGANDA&apos;S CONNECTED RENTAL ECOSYSTEM
+            </span>
+            <h1 style={{ margin: "0 0 10px", fontSize: "clamp(28px, 4vw, 44px)", fontWeight: 800, lineHeight: 1.15 }}>
+              Find a place you&apos;ll love calling home.
+            </h1>
+            <p style={{ margin: "0 0 24px", fontSize: 16, color: "#e2e8f0", lineHeight: 1.5 }}>
+              Discover available rooms, apartments and houses across Uganda.
+            </p>
+          </div>
 
-        {savedSearches.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10, alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>Saved Searches:</span>
-            {savedSearches.map((s, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="tuula-pill"
-                onClick={() => {
-                  setNeighbourhood(s.neighbourhood);
-                  setPropertyType(s.propertyType);
-                  setMaxRent(s.maxRent);
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(1);
+              loadListings();
+            }}
+            className="tuula-card"
+            style={{
+              padding: 16,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: 10,
+              alignItems: "end",
+              color: "var(--text-primary)",
+            }}
+          >
+            <div>
+              <label htmlFor="hero-location" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                Location / Neighbourhood
+              </label>
+              <input
+                id="hero-location"
+                className="tuula-input"
+                placeholder="Ntinda, Bukoto, Kololo..."
+                value={neighbourhood}
+                onChange={(e) => setNeighbourhood(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="hero-category" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                Property Category
+              </label>
+              <select
+                id="hero-category"
+                className="tuula-input"
+                value={propertyType}
+                onChange={(e) => {
+                  setPropertyType(e.target.value);
                   setPage(1);
                 }}
               >
-                {s.label}
+                <option value="">All categories</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="hero-min" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                Min Rent (UGX)
+              </label>
+              <input
+                id="hero-min"
+                type="number"
+                min={0}
+                step={50000}
+                className="tuula-input"
+                placeholder="150,000"
+                value={minRent}
+                onChange={(e) => setMinRent(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="hero-max" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                Max Rent (UGX)
+              </label>
+              <input
+                id="hero-max"
+                type="number"
+                min={0}
+                step={50000}
+                className="tuula-input"
+                placeholder="2,500,000"
+                value={maxRent}
+                onChange={(e) => setMaxRent(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="tuula-btn-primary">
+              <Search size={16} /> Search Rentals
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <div className="tuula-container" style={{ paddingTop: 28 }}>
+        {/* Marketplace Category Tiles */}
+        <section id="categories" style={{ marginBottom: 28 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Browse by Property Category</h2>
+            {propertyType && (
+              <button type="button" onClick={() => { setPropertyType(""); setPage(1); }} className="tuula-pill">
+                Clear category
+              </button>
+            )}
+          </div>
+          <div className="tuula-scroll-row">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const active = propertyType === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => {
+                    setPropertyType(active ? "" : cat.value);
+                    setPage(1);
+                  }}
+                  className="tuula-card"
+                  style={{
+                    minWidth: 132,
+                    padding: "14px 12px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 8,
+                    cursor: "pointer",
+                    borderColor: active ? "var(--brand-primary)" : "var(--border-subtle)",
+                    background: active ? "var(--status-info-bg)" : "var(--bg-surface)",
+                    color: active ? "var(--brand-primary)" : "var(--text-primary)",
+                  }}
+                >
+                  <Icon size={22} />
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{cat.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {error && (
+          <div
+            role="alert"
+            className="tuula-card"
+            style={{
+              padding: 16,
+              marginBottom: 20,
+              background: "var(--status-danger-bg)",
+              color: "var(--status-danger-fg)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <AlertCircle size={18} /> {error}
+            </span>
+            <button type="button" onClick={loadListings} className="tuula-btn-secondary">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Featured & Published Listings */}
+        <section style={{ marginBottom: 34 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
+              {loading ? "Loading Kampala Listings..." : `Featured & Available Properties (${count})`}
+            </h2>
+            <select
+              aria-label="Sort listings"
+              className="tuula-input"
+              style={{ width: "auto", minWidth: 190 }}
+              value={sort}
+              onChange={(e) => { setSort(e.target.value); setPage(1); }}
+            >
+              <option value="newest">Recently Added</option>
+              <option value="rent_asc">Rent: Low to High</option>
+              <option value="rent_desc">Rent: High to Low</option>
+            </select>
+          </div>
+
+          {loading ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 20 }}>
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="tuula-card" style={{ padding: 16, height: 350 }}>
+                  <div className="skeleton" style={{ height: 185, marginBottom: 14 }} />
+                  <div className="skeleton" style={{ height: 22, width: "65%", marginBottom: 10 }} />
+                  <div className="skeleton" style={{ height: 16, width: "85%" }} />
+                </div>
+              ))}
+            </div>
+          ) : listings.length === 0 ? (
+            <div className="tuula-card" style={{ padding: 40, textAlign: "center" }}>
+              <h3 style={{ margin: "0 0 8px", fontSize: 18 }}>No published listings match your search</h3>
+              <p style={{ margin: "0 0 18px", color: "var(--text-secondary)", fontSize: 14 }}>
+                Try another Kampala neighbourhood or clear your filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setNeighbourhood("");
+                  setPropertyType("");
+                  setMinRent("");
+                  setMaxRent("");
+                  setPage(1);
+                }}
+                className="tuula-btn-primary"
+              >
+                Show All Listings
+              </button>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(295px, 1fr))", gap: 20 }}>
+                {listings.map((item) => (
+                  <PropertyCard key={item.id} listing={item} />
+                ))}
+              </div>
+              {(hasPrev || hasNext) && (
+                <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, marginTop: 24 }}>
+                  <button type="button" disabled={!hasPrev} onClick={() => setPage((p) => Math.max(1, p - 1))} className="tuula-btn-secondary">
+                    <ChevronLeft size={16} /> Previous
+                  </button>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>Page {page}</span>
+                  <button type="button" disabled={!hasNext} onClick={() => setPage((p) => p + 1)} className="tuula-btn-secondary">
+                    Next <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* Popular Kampala Neighbourhoods */}
+        <section style={{ marginBottom: 34 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700 }}>Popular Kampala Neighbourhoods</h2>
+          <div className="tuula-scroll-row">
+            {KAMPALA_AREAS.map((area) => (
+              <button
+                key={area}
+                type="button"
+                onClick={() => { setNeighbourhood(area); setPage(1); }}
+                className={`tuula-pill ${neighbourhood.toLowerCase() === area.toLowerCase() ? "tuula-pill-active" : ""}`}
+              >
+                {area}
               </button>
             ))}
           </div>
-        )}
-      </section>
+        </section>
 
-      {error && (
-        <div
-          role="alert"
-          className="tuula-card"
-          style={{
-            padding: 16,
-            marginBottom: 20,
-            background: "var(--status-danger-bg)",
-            color: "var(--status-danger-fg)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <AlertCircle size={18} /> {error}
-          </span>
-          <button type="button" onClick={loadListings} className="tuula-btn-secondary">
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Results Toolbar */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-        <div style={{ fontSize: 14, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
-          <SlidersHorizontal size={15} />
-          {loading ? "Loading published listings..." : `${count} published listing${count === 1 ? "" : "s"}`}
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            className={viewMode === "list" ? "tuula-btn-primary" : "tuula-btn-secondary"}
-            style={{ minHeight: 36, padding: "0 12px" }}
-          >
-            <List size={15} /> Grid
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("map")}
-            className={viewMode === "map" ? "tuula-btn-primary" : "tuula-btn-secondary"}
-            style={{ minHeight: 36, padding: "0 12px" }}
-          >
-            <MapIcon size={15} /> Area View
-          </button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 20 }}>
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="tuula-card" style={{ padding: 16, height: 360 }}>
-              <div className="skeleton" style={{ height: 190, marginBottom: 14 }} />
-              <div className="skeleton" style={{ height: 22, width: "60%", marginBottom: 10 }} />
-              <div className="skeleton" style={{ height: 16, width: "85%" }} />
+        {/* Affordable & Premium Slices (from real API data) */}
+        {affordableListings.length > 0 && (
+          <section style={{ marginBottom: 34 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700 }}>Affordable Rentals (Up to UGX 800,000)</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(295px, 1fr))", gap: 20 }}>
+              {affordableListings.slice(0, 3).map((item) => (
+                <PropertyCard key={`aff-${item.id}`} listing={item} />
+              ))}
             </div>
-          ))}
-        </div>
-      ) : listings.length === 0 ? (
-        <div className="tuula-card" style={{ padding: 40, textAlign: "center" }}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>No published listings match your filters</h2>
-          <p style={{ margin: "0 0 18px", color: "var(--text-secondary)", fontSize: 14 }}>
-            Try clearing filters or list an available unit from the Landlord Portal.
-          </p>
-          <button type="button" onClick={resetFilters} className="tuula-btn-secondary">
-            Clear all filters
-          </button>
-        </div>
-      ) : viewMode === "map" ? (
-        <div className="tuula-card" style={{ padding: 20 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Kampala Neighbourhood Summary</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
-            {listings.map((item) => (
-              <div key={item.id} style={{ padding: 14, borderRadius: 12, border: "1px solid var(--border-subtle)" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-accent)" }}>
-                  {item.neighbourhood}, {item.district}
-                </div>
-                <div style={{ fontWeight: 600, margin: "4px 0" }}>{item.headline}</div>
-                <div className="money-tabular" style={{ fontWeight: 700, color: "var(--brand-primary)" }}>
-                  {formatUGX(item.rent_amount)} / {item.rent_frequency}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-                  Advertiser: {item.advertiser.display_name}
+          </section>
+        )}
+
+        {premiumListings.length > 0 && (
+          <section style={{ marginBottom: 34 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700 }}>Premium Homes &amp; Apartments</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(295px, 1fr))", gap: 20 }}>
+              {premiumListings.slice(0, 3).map((item) => (
+                <PropertyCard key={`prem-${item.id}`} listing={item} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Verified Advertisers (real data) */}
+        {verifiedAdvertisers.length > 0 && (
+          <section style={{ marginBottom: 34 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700 }}>Verified Advertisers on Tuula</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
+              {verifiedAdvertisers.map((adv) => (
+                <Link
+                  key={adv.user_id}
+                  href={adv.public_profile_path}
+                  className="tuula-card"
+                  style={{ padding: 16, textDecoration: "none", color: "inherit", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{adv.display_name}</div>
+                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      {adv.active_listings_count} active listing{adv.active_listings_count === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: "var(--status-success-fg)", background: "var(--status-success-bg)", padding: "4px 10px", borderRadius: 9999 }}>
+                    <BadgeCheck size={14} /> {adv.verification.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* How Tuula Works + Tenant & Landlord Benefits */}
+        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20, marginBottom: 24 }}>
+          <div
+            className="tuula-card"
+            style={{
+              position: "relative",
+              overflow: "hidden",
+              minHeight: 260,
+              backgroundImage: "url(/images/interior-modern.jpg)",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "flex-end",
+            }}
+          >
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.25) 0%, rgba(15,37,68,0.92) 100%)" }} />
+            <div style={{ position: "relative", padding: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-cyan)" }}>FOR TENANTS</div>
+              <h3 style={{ margin: "6px 0 8px", fontSize: 22 }}>Rent with clarity &amp; protection</h3>
+              <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 13, lineHeight: 1.6, color: "#e2e8f0" }}>
+                <li>Verify who is advertising before paying any viewing or deposit fee</li>
+                <li>Track applications, agreements, rent schedules &amp; receipts in one place</li>
+                <li>Report suspicious or non-existent listings with one click</li>
+              </ul>
+              <Link href="/tenant" className="tuula-btn-primary">Open Tenant Workspace</Link>
+            </div>
+          </div>
+
+          <div
+            className="tuula-card"
+            style={{
+              position: "relative",
+              overflow: "hidden",
+              minHeight: 260,
+              backgroundImage: "url(/images/house-compound.jpg)",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "flex-end",
+            }}
+          >
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.25) 0%, rgba(15,37,68,0.92) 100%)" }} />
+            <div style={{ position: "relative", padding: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-cyan)" }}>FOR LANDLORDS, MANAGERS &amp; AGENTS</div>
+              <h3 style={{ margin: "6px 0 8px", fontSize: 22 }}>Manage units, rent &amp; teams effortlessly</h3>
+              <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 13, lineHeight: 1.6, color: "#e2e8f0" }}>
+                <li>Publish verified units, track enquiries, viewings &amp; applications</li>
+                <li>Record cash, bank, or mobile-money payments with instant receipts</li>
+                <li>Delegate scoped property access to managers, agents &amp; caretakers</li>
+              </ul>
+              <Link href="/business" className="tuula-btn-primary">Open Business Workspace</Link>
+            </div>
+          </div>
+        </section>
+
+        {/* How Tuula Works Strip */}
+        <section className="tuula-card" style={{ padding: 24 }}>
+          <h2 style={{ margin: "0 0 16px", fontSize: 20, fontWeight: 700 }}>How Tuula Works</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
+            {[
+              ["1. Search & Compare", "Filter Kampala properties by neighbourhood, UGX budget, and category."],
+              ["2. Check Advertiser Trust", "See whether the advertiser is the landlord, manager, or agent and what checks were completed."],
+              ["3. View & Apply Safely", "Book viewing appointments and submit rental applications with private document storage."],
+              ["4. Manage Your Tenancy", "Access agreements, rent schedules, ordinary receipts, and maintenance requests online."],
+            ].map(([stepTitle, stepDesc]) => (
+              <div key={stepTitle} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <CheckCircle2 size={20} style={{ color: "var(--brand-primary)", flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{stepTitle}</div>
+                  <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4, lineHeight: 1.5 }}>{stepDesc}</div>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      ) : (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))", gap: 20 }}>
-            {listings.map((item) => (
-              <PropertyCard key={item.id} listing={item} />
-            ))}
-          </div>
-
-          {(hasPrev || hasNext) && (
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, marginTop: 28 }}>
-              <button
-                type="button"
-                disabled={!hasPrev}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="tuula-btn-secondary"
-              >
-                <ChevronLeft size={16} /> Previous
-              </button>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>Page {page}</span>
-              <button
-                type="button"
-                disabled={!hasNext}
-                onClick={() => setPage((p) => p + 1)}
-                className="tuula-btn-secondary"
-              >
-                Next <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </>
-      )}
+        </section>
+      </div>
     </div>
   );
 }

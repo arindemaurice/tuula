@@ -1,5 +1,11 @@
 # Tuula Work Log
 
+## 2026-12-17 — Responsive Marketplace Redesign & Three-Workspace Separation (Direct on `main`)
+- Updated `web/src/styles/tokens.css`, `Navbar.tsx`, `PropertyCard.tsx`, `page.tsx`, and `listings/[id]/page.tsx` to Deep Navy (`#0F2544`), Electric Blue (`#1D63ED`), Cyan (`#06B6D4`), and Soft Grey (`#F4F6F9`) with responsive mobile-first layouts (`360px`–`1440px`), zero horizontal overflow, sticky mobile enquiry bar, touch-swipe image gallery, full-screen lightbox with zoom, and Kampala photography (`web/public/images/`).
+- Separated the three core workspaces: Business Owner (`/business`), Buyer/Tenant (`/tenant`), Central Administration (`/admin` & `/moderation`), and Workspace Switcher (`/workspace`).
+- Expanded Central Admin APIs (`backend/apps/operations/trust_views.py` & `urls.py`) with `/api/v1/admin/users/`, `/api/v1/admin/users/<user_id>/status/`, `/api/v1/admin/verifications/`, and expanded `/api/v1/admin/overview/`.
+- Added `backend/apps/common/tests/test_admin_endpoints.py` and verified `25/25` `pytest`, `0` OpenAPI errors, `tsc --noEmit`, `next build` (`16` routes), and `flutter test` (`1/1`).
+
 ## 2026-12-16 — Complete UI/UX & Product Experience Overhaul (Direct on `main`)
 - Audited repo and live Render deployment (`tuula-api` + `tuula-web`); hardened `ListingPublicSerializer` against missing `UserProfile`, added `bathrooms`/`amenity`/`available_by`/`sort` filters, added `/api/v1/admin/overview/`, and added GET cold-start retry in Next.js BFF proxy.
 - Redesigned Homepage (`/`): Kampala neighbourhood pills, min/max rent, beds/baths/amenity/date filters, sorting, pagination, saved searches, List/Area view toggle, and Save/Share actions on `PropertyCard`.

@@ -1,47 +1,51 @@
 :root {
-  --bg-canvas: #f7f8f7;
+  --bg-canvas: #f4f6f9;
   --bg-surface: #ffffff;
-  --bg-surface-muted: #eef2ef;
-  --border-subtle: #dce3df;
-  --border-strong: #b7c4bd;
-  --text-primary: #121c17;
-  --text-secondary: #46574e;
-  --text-muted: #687870;
-  --brand-primary: #0e6b4e;
-  --brand-primary-hover: #09523b;
+  --bg-surface-muted: #eaeef4;
+  --border-subtle: #dfe5ee;
+  --border-strong: #c2ccda;
+  --text-primary: #0f2544;
+  --text-secondary: #42546d;
+  --text-muted: #697a91;
+  --brand-navy: #0f2544;
+  --brand-navy-soft: #17345e;
+  --brand-primary: #1d63ed;
+  --brand-primary-hover: #154ec4;
   --brand-on-primary: #ffffff;
-  --brand-accent: #c85a17;
-  --status-success-bg: #e6f4ee;
-  --status-success-fg: #0d5e43;
-  --status-warning-bg: #fef3e2;
-  --status-warning-fg: #9a5b08;
-  --status-danger-bg: #fdecec;
-  --status-danger-fg: #b42318;
-  --status-info-bg: #e8f2fc;
-  --status-info-fg: #155eef;
+  --brand-cyan: #06b6d4;
+  --status-success-bg: #e6f6ee;
+  --status-success-fg: #0f9d58;
+  --status-warning-bg: #fef3c7;
+  --status-warning-fg: #b45309;
+  --status-danger-bg: #fee2e2;
+  --status-danger-fg: #dc2626;
+  --status-info-bg: #e8f0fe;
+  --status-info-fg: #1d63ed;
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #0d1310;
-  --bg-surface: #151e1a;
-  --bg-surface-muted: #1d2823;
-  --border-subtle: #2a3831;
-  --border-strong: #3f5249;
-  --text-primary: #f1f5f3;
-  --text-secondary: #a9b8b0;
-  --text-muted: #7f8f87;
-  --brand-primary: #2aa87e;
-  --brand-primary-hover: #3bc093;
-  --brand-on-primary: #091a13;
-  --brand-accent: #e87b35;
-  --status-success-bg: #133326;
-  --status-success-fg: #6ce0b5;
-  --status-warning-bg: #382710;
-  --status-warning-fg: #f7b955;
-  --status-danger-bg: #3b1618;
-  --status-danger-fg: #f98078;
-  --status-info-bg: #13283d;
-  --status-info-fg: #75b3ff;
+  --bg-canvas: #091322;
+  --bg-surface: #0f1f36;
+  --bg-surface-muted: #172a47;
+  --border-subtle: #233a5e;
+  --border-strong: #345282;
+  --text-primary: #f1f5f9;
+  --text-secondary: #b4c3d8;
+  --text-muted: #7f94b2;
+  --brand-navy: #0b182c;
+  --brand-navy-soft: #162c4d;
+  --brand-primary: #3b82f6;
+  --brand-primary-hover: #60a5fa;
+  --brand-on-primary: #ffffff;
+  --brand-cyan: #22d3ee;
+  --status-success-bg: #0c3322;
+  --status-success-fg: #34d399;
+  --status-warning-bg: #3b280b;
+  --status-warning-fg: #fbbf24;
+  --status-danger-bg: #3d1417;
+  --status-danger-fg: #f87171;
+  --status-info-bg: #13284a;
+  --status-info-fg: #93c5fd;
 }
 
 *,
@@ -54,6 +58,7 @@ html,
 body {
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
@@ -75,6 +80,7 @@ body {
 }
 
 .tuula-container {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 16px;
@@ -83,14 +89,14 @@ body {
 .tuula-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  box-shadow: 0 2px 10px rgba(18, 28, 23, 0.05);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 37, 68, 0.05);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
 .tuula-card-hover:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(18, 28, 23, 0.09);
+  box-shadow: 0 10px 26px rgba(15, 37, 68, 0.1);
 }
 
 .tuula-btn-primary {
@@ -137,11 +143,27 @@ body {
   background: var(--bg-surface-muted);
 }
 
+.tuula-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--status-danger-fg);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .tuula-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid var(--border-subtle);
@@ -150,6 +172,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .tuula-pill-active {
@@ -167,6 +190,14 @@ body {
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 14px;
+}
+
+.tuula-scroll-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
 }
 
 .money-tabular {
@@ -188,11 +219,30 @@ body {
   display: none;
 }
 
+.tuula-sticky-mobile-bar {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .tuula-desktop-only {
     display: none !important;
   }
   .tuula-mobile-only {
     display: inline-flex !important;
+  }
+  .tuula-sticky-mobile-bar {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    padding: 10px 16px;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 -4px 16px rgba(15, 37, 68, 0.08);
   }
 }

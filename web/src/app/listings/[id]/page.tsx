@@ -1,22 +1,25 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
   Bath,
   BedDouble,
   Bookmark,
+  Building2,
   Calendar,
   ChevronLeft,
   ChevronRight,
   FileCheck,
   Flag,
   MapPin,
+  Maximize2,
   MessageSquare,
   Share2,
   ShieldAlert,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { ApiError, apiFetch, formatUGX, ListingItem, mediaUrl } from "@/lib/api";
 
@@ -45,7 +48,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [error, setError] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
 
-  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
   const [actionTab, setActionTab] = useState<"enquire" | "viewing" | "apply">("enquire");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -68,6 +75,18 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     apiFetch<ListingItem>(`/listings/${id}/`)
       .then(async (data) => {
         setListing(data);
+        // Track recently viewed in localStorage for Tenant workspace
+        try {
+          const prev: Array<{ id: string; headline: string; rent_amount: number; neighbourhood: string }> =
+            JSON.parse(localStorage.getItem("tuula_recently_viewed") || "[]");
+          const next = [
+            { id: data.id, headline: data.headline, rent_amount: data.rent_amount, neighbourhood: data.neighbourhood },
+            ...prev.filter((p) => p.id !== data.id),
+          ].slice(0, 6);
+          localStorage.setItem("tuula_recently_viewed", JSON.stringify(next));
+        } catch {
+          // ignore
+        }
         try {
           const adv = await apiFetch<{ listings: ListingItem[] }>(`/advertisers/${data.advertiser.user_id}/`);
           setOtherListings((adv.listings || []).filter((l) => l.id !== data.id).slice(0, 3));
@@ -113,7 +132,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         body: JSON.stringify({ proposed_at: new Date(viewingDate).toISOString() }),
       });
       setViewingDate("");
-      setNotice("Viewing request submitted. Track it in your Portal.");
+      setNotice("Viewing request submitted. Track it in your Tenant Portal.");
     });
   };
 
@@ -129,7 +148,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         }),
       });
       setAppNotes("");
-      setNotice("Rental application submitted. Upload documents or track status in your Portal.");
+      setNotice("Rental application submitted. Track status in your Tenant Portal.");
     });
   };
 
@@ -170,7 +189,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   if (loading) {
     return (
       <div className="tuula-container" style={{ paddingTop: 32 }}>
-        <div className="skeleton" style={{ height: 340 }} />
+        <div className="skeleton" style={{ height: 360 }} />
       </div>
     );
   }
@@ -190,9 +209,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const { advertiser } = listing;
+  const media = listing.media || [];
+  const activeMedia = media[activeImgIdx];
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || media.length < 2) return;
+    const diff = touchStartX.current - e.changedTouches[0].clientX;
+    if (diff > 40) setActiveImgIdx((i) => (i + 1) % media.length);
+    if (diff < -40) setActiveImgIdx((i) => (i - 1 + media.length) % media.length);
+    touchStartX.current = null;
+  };
 
   return (
-    <div className="tuula-container" style={{ paddingTop: 24 }}>
+    <div className="tuula-container" style={{ paddingTop: 22, paddingBottom: 72 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <Link href="/" style={{ fontSize: 14, color: "var(--brand-primary)", textDecoration: "none", fontWeight: 600 }}>
           &larr; Back to Kampala Listings
@@ -207,86 +239,167 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      {/* Image Gallery */}
-      {listing.media.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
-          {listing.media.map((m, idx) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setLightboxIdx(idx)}
-              style={{ padding: 0, border: "none", background: "none", cursor: "pointer" }}
+      {/* Interactive Property Gallery */}
+      <div className="tuula-card" style={{ marginTop: 14, padding: 14 }}>
+        {media.length > 0 && activeMedia ? (
+          <>
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              style={{ position: "relative", borderRadius: 12, overflow: "hidden", background: "var(--brand-navy)", height: "clamp(240px, 45vw, 440px)" }}
             >
               <img
-                src={mediaUrl(m.storage_key)}
-                alt={m.caption || listing.headline}
-                style={{ width: "100%", height: 240, objectFit: "cover", borderRadius: 14, border: "1px solid var(--border-subtle)" }}
+                src={mediaUrl(activeMedia.storage_key)}
+                alt={activeMedia.caption || listing.headline}
+                onClick={() => setLightboxOpen(true)}
+                style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "zoom-in", display: "block" }}
               />
-            </button>
-          ))}
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                aria-label="Open full-screen viewer"
+                style={{ position: "absolute", top: 12, right: 12, background: "rgba(15,37,68,0.8)", color: "#ffffff", border: "none", borderRadius: 8, padding: "6px 10px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600 }}
+              >
+                <Maximize2 size={14} /> Full Screen
+              </button>
+              <span style={{ position: "absolute", bottom: 12, right: 12, background: "rgba(15,37,68,0.82)", color: "#ffffff", padding: "4px 10px", borderRadius: 9999, fontSize: 12, fontWeight: 600 }}>
+                {activeImgIdx + 1} / {media.length}
+              </span>
+              {media.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImgIdx((i) => (i - 1 + media.length) % media.length)}
+                    aria-label="Previous photo"
+                    style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", width: 40, height: 40, borderRadius: 9999, border: "none", background: "rgba(255,255,255,0.92)", color: "#0f2544", cursor: "pointer" }}
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImgIdx((i) => (i + 1) % media.length)}
+                    aria-label="Next photo"
+                    style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", width: 40, height: 40, borderRadius: 9999, border: "none", background: "rgba(255,255,255,0.92)", color: "#0f2544", cursor: "pointer" }}
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+                </>
+              )}
+            </div>
+            {activeMedia.caption && (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 8 }}>{activeMedia.caption}</div>
+            )}
+            {media.length > 1 && (
+              <div className="tuula-scroll-row" style={{ marginTop: 10 }}>
+                {media.map((m, idx) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setActiveImgIdx(idx)}
+                    style={{
+                      padding: 0,
+                      border: idx === activeImgIdx ? "2px solid var(--brand-primary)" : "1px solid var(--border-subtle)",
+                      borderRadius: 8,
+                      overflow: "hidden",
+                      width: 84,
+                      height: 60,
+                      flexShrink: 0,
+                      cursor: "pointer",
+                      background: "none",
+                    }}
+                  >
+                    <img src={mediaUrl(m.storage_key)} alt={m.caption || listing.headline} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <div
+            style={{
+              height: 220,
+              borderRadius: 12,
+              background: "linear-gradient(135deg, #0f2544 0%, #1d63ed 100%)",
+              color: "#ffffff",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
+            <Building2 size={42} />
+            <div style={{ fontWeight: 600, fontSize: 15 }}>No photographs uploaded by advertiser yet</div>
+            <div style={{ fontSize: 12, opacity: 0.85 }}>Use Contact Advertiser below to request viewing or photos</div>
+          </div>
+        )}
+      </div>
 
-      {/* Full-Screen Lightbox */}
-      {lightboxIdx !== null && listing.media[lightboxIdx] && (
+      {/* Full-Screen Lightbox with Zoom */}
+      {lightboxOpen && activeMedia && (
         <div
           role="dialog"
           aria-modal="true"
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(9, 15, 12, 0.92)",
+            background: "rgba(9, 19, 34, 0.94)",
             zIndex: 100,
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
             padding: 20,
           }}
         >
-          <button
-            type="button"
-            onClick={() => setLightboxIdx(null)}
-            aria-label="Close full-screen viewer"
-            style={{ position: "absolute", top: 20, right: 20, background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
-          >
-            <X size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setLightboxIdx((lightboxIdx - 1 + listing.media.length) % listing.media.length)}
-            aria-label="Previous photo"
-            style={{ position: "absolute", left: 20, background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
-          >
-            <ChevronLeft size={20} />
-          </button>
+          <div style={{ position: "absolute", top: 18, right: 20, display: "flex", gap: 10 }}>
+            <button
+              type="button"
+              onClick={() => setZoomed((z) => !z)}
+              aria-label="Toggle zoom"
+              style={{ background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
+            >
+              <ZoomIn size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => { setLightboxOpen(false); setZoomed(false); }}
+              aria-label="Close full-screen viewer"
+              style={{ background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
+            >
+              <X size={20} />
+            </button>
+          </div>
           <img
-            src={mediaUrl(listing.media[lightboxIdx].storage_key)}
+            src={mediaUrl(activeMedia.storage_key)}
             alt={listing.headline}
-            style={{ maxWidth: "90vw", maxHeight: "85vh", borderRadius: 12, objectFit: "contain" }}
+            style={{
+              maxWidth: zoomed ? "98vw" : "88vw",
+              maxHeight: zoomed ? "90vh" : "80vh",
+              borderRadius: 12,
+              objectFit: "contain",
+              transform: zoomed ? "scale(1.15)" : "scale(1)",
+              transition: "transform 180ms ease",
+            }}
           />
-          <button
-            type="button"
-            onClick={() => setLightboxIdx((lightboxIdx + 1) % listing.media.length)}
-            aria-label="Next photo"
-            style={{ position: "absolute", right: 20, background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
-          >
-            <ChevronRight size={20} />
-          </button>
+          <div style={{ color: "#e2e8f0", fontSize: 13, marginTop: 10 }}>
+            {activeImgIdx + 1} / {media.length} {activeMedia.caption ? `• ${activeMedia.caption}` : ""}
+          </div>
         </div>
       )}
 
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
           gap: 24,
-          marginTop: 18,
+          marginTop: 20,
           alignItems: "start",
         }}
       >
         <section className="tuula-card" style={{ padding: 24 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-accent)", textTransform: "uppercase" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-primary)", textTransform: "uppercase" }}>
               {listing.property_type.replace("_", " ")} &bull; {listing.property_title}
             </span>
             <span style={{ fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 9999, background: "var(--status-success-bg)", color: "var(--status-success-fg)" }}>
@@ -307,7 +420,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             Security deposit: {formatUGX(listing.deposit_amount)} &bull; Available from {listing.available_from}
           </div>
 
-          <div style={{ display: "flex", gap: 18, marginTop: 16, padding: "12px 0", borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)", fontSize: 14 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 18, marginTop: 16, padding: "12px 0", borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)", fontSize: 14 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <BedDouble size={16} /> <strong>{listing.bedrooms}</strong> Bedrooms
             </span>
@@ -331,7 +444,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
           {listing.amenities.length > 0 && (
             <>
-              <h2 style={{ marginTop: 20, fontSize: 17 }}>Amenities &amp; Facilities</h2>
+              <h2 style={{ marginTop: 20, fontSize: 17 }}>Amenities &amp; Utilities</h2>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {listing.amenities.map((a) => (
                   <span key={a} style={{ padding: "5px 12px", borderRadius: 9999, background: "var(--bg-surface-muted)", fontSize: 13 }}>
@@ -363,7 +476,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           )}
         </section>
 
-        <aside style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <aside id="contact-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Advertiser Identity Panel */}
           <div className="tuula-card" style={{ padding: 20 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em", marginBottom: 8 }}>
@@ -396,7 +509,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Enquire / Request Viewing / Apply */}
           <div className="tuula-card" style={{ padding: 20 }}>
-            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
               <button
                 type="button"
                 onClick={() => setActionTab("enquire")}
@@ -536,6 +649,19 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             )}
           </div>
         </aside>
+      </div>
+
+      {/* Sticky Mobile Enquiry Bar */}
+      <div className="tuula-sticky-mobile-bar">
+        <div>
+          <div className="money-tabular" style={{ fontWeight: 700, fontSize: 16, color: "var(--brand-primary)" }}>
+            {formatUGX(listing.rent_amount)}
+          </div>
+          <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>/{listing.rent_frequency}</div>
+        </div>
+        <a href="#contact-panel" className="tuula-btn-primary" style={{ minHeight: 40 }}>
+          Enquire / Book Viewing
+        </a>
       </div>
     </div>
   );

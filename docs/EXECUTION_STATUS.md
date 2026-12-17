@@ -31,15 +31,15 @@
 ## Current Session State
 
 - **Current stage:** 20 — Pilot and production operations (Next)
-- **Current task:** UI/UX overhaul & full web/backend integration completed on `main`; Render auto-deploying latest `main`.
+- **Current task:** Responsive Marketplace UI/UX Redesign & Three-Workspace Architecture completed on `main`.
 - **Completed tasks:**
-  - All backend APIs (`24/24` pytest passing, `0` OpenAPI errors).
-  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies, `14/14` routes built, `0` npm vulnerabilities, full Tenant/Landlord/Admin/Moderation UI).
+  - All backend APIs (`25/25` pytest passing, `0` OpenAPI errors), including Central Admin endpoints (`/admin/overview/`, `/admin/users/`, `/admin/users/<id>/status/`, `/admin/verifications/`).
+  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies, `16` routes built, `0` TypeScript errors): Deep Navy/Electric Blue/Cyan marketplace homepage (`/`), interactive gallery & lightbox (`/listings/[id]`), dedicated Business Owner (`/business`), Buyer/Tenant (`/tenant`), Central Admin (`/admin`), and Workspace Switcher (`/workspace`).
   - Flutter (`mobile/`, all 5 screens implemented, `flutter test` `1/1` passed; iOS signing requires macOS/Xcode).
   - Staging PostgreSQL 16 (`cool-frost-37836692`): `58` tables migrated, seeded, and snapshot `snap-square-bread-bhpi89mj` created.
 - **Failed tests:** None
 - **Open issues:** `ENV-001` (no Docker locally), `ENV-002` (`npm.ps1` policy -> use `npm.cmd`), `ENV-003` (`flutter` requires unsandboxed execution)
 - **Security findings:** `SEC-001`, `SEC-003`–`SEC-008` Resolved; `SEC-002` Info only.
-- **Last verified commit:** `9df023a` (`main`)
-- **Last successful test:** `pytest` (`24/24`), `next build` (`13/13`), `flutter test` (`1/1`), Neon PG16 `migrate` + `seed_demo` + `create_snapshot`.
+- **Last verified commit:** `0b81e1b` (`main`, updated on next commit)
+- **Last successful test:** `pytest` (`25/25`), `tsc --noEmit`, `next build` (`16` routes), `flutter test` (`1/1`).
 - **Exact next task:** Deploy Django API + Next.js Web to staging/production hosting with `DATABASE_URL` and S3 object storage, then launch Kampala pilot.

@@ -8,11 +8,18 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from django.utils import timezone
 from apps.accounts.models import User
-from apps.operations.models import AuditEvent, ListingReport, ModerationAction, ModerationCase
-from apps.organisations.models import Organisation, PlatformRoleAssignment
+from apps.operations.models import (
+    AuditEvent,
+    ListingReport,
+    ModerationAction,
+    ModerationCase,
+    VerificationRecord,
+)
+from apps.organisations.models import Organisation, OrganisationMembership, PlatformRoleAssignment
 from apps.organisations.services import user_has_property_permission
-from apps.properties.models import Listing, ListingStatusEvent
+from apps.properties.models import Listing, ListingStatusEvent, Property
 from apps.tenancies.models import Tenancy
 
 
@@ -186,19 +193,104 @@ class AdminPlatformOverviewView(APIView):
     @extend_schema(responses={200: dict})
     def get(self, request):
         _require_moderator(request.user)
+        business_users = (
+            OrganisationMembership.objects.filter(status=OrganisationMembership.Status.ACTIVE)
+            .values("user_id")
+            .distinct()
+            .count()
+        )
         return Response(
             {
                 "users_count": User.objects.count(),
+                "business_accounts_count": Organisation.objects.count(),
+                "business_users_count": business_users,
                 "organisations_count": Organisation.objects.count(),
+                "properties_count": Property.objects.count(),
                 "published_listings_count": Listing.objects.filter(status=Listing.Status.PUBLISHED).count(),
+                "pending_verification_count": VerificationRecord.objects.filter(
+                    result=VerificationRecord.Result.PENDING
+                ).count(),
                 "open_reports_count": ListingReport.objects.filter(
                     status__in=[ListingReport.Status.SUBMITTED, ListingReport.Status.UNDER_REVIEW]
                 ).count(),
+                "suspended_accounts_count": User.objects.filter(status=User.Status.SUSPENDED).count(),
                 "active_tenancies_count": Tenancy.objects.filter(status=Tenancy.Status.ACTIVE).count(),
                 "recent_audit_events": list(
-                    AuditEvent.objects.order_by("-created_at")[:15].values(
+                    AuditEvent.objects.order_by("-created_at")[:20].values(
                         "id", "action", "resource_type", "resource_id", "created_at"
                     )
                 ),
             }
         )
+
+
+class AdminUsersListView(APIView):
+    @extend_schema(responses={200: list})
+    def get(self, request):
+        _require_moderator(request.user)
+        users = User.objects.select_related("profile").order_by("-created_at")[:50]
+        return Response(
+            [
+                {
+                    "id": str(u.id),
+                    "email": u.email,
+                    "phone_number": u.phone_number,
+                    "display_name": u.profile.display_name if hasattr(u, "profile") else (u.email or str(u.id)),
+                    "status": u.status,
+                    "created_at": u.created_at,
+                }
+                for u in users
+            ]
+        )
+
+
+class AdminUserStatusView(APIView):
+    @extend_schema(request=dict, responses={200: dict})
+    @transaction.atomic
+    def post(self, request, user_id):
+        _require_moderator(request.user)
+        target = get_object_or_404(User, id=user_id)
+        new_status = request.data.get("status")
+        if new_status not in (User.Status.ACTIVE, User.Status.SUSPENDED):
+            raise ValidationError({"status": "Status must be 'active' or 'suspended'."})
+        target.status = new_status
+        target.is_active = new_status == User.Status.ACTIVE
+        target.save(update_fields=["status", "is_active", "updated_at"])
+        AuditEvent.objects.create(
+            actor=request.user,
+            action=f"admin.user_{new_status}",
+            resource_type="user",
+            resource_id=str(target.id),
+        )
+        return Response({"id": str(target.id), "status": target.status})
+
+
+class AdminVerificationCreateView(APIView):
+    @extend_schema(request=dict, responses={201: dict})
+    @transaction.atomic
+    def post(self, request):
+        _require_moderator(request.user)
+        subject_type = request.data.get("subject_type", VerificationRecord.SubjectType.USER)
+        subject_id = request.data.get("subject_id")
+        check_type = (request.data.get("check_type") or "identity_document_check")[:80]
+        summary_label = (request.data.get("summary_label") or "Identity checked")[:160]
+        result = request.data.get("result", VerificationRecord.Result.VERIFIED)
+        if not subject_id or subject_type not in VerificationRecord.SubjectType.values:
+            raise ValidationError("Valid subject_type and subject_id are required.")
+        rec = VerificationRecord.objects.create(
+            subject_type=subject_type,
+            subject_id=subject_id,
+            check_type=check_type,
+            result=result,
+            summary_label=summary_label,
+            reviewer=request.user,
+            checked_at=timezone.now(),
+        )
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="admin.verification_recorded",
+            resource_type="verification_record",
+            resource_id=str(rec.id),
+            metadata={"subject_type": subject_type, "subject_id": str(subject_id), "result": result},
+        )
+        return Response({"id": str(rec.id), "result": rec.result, "summary_label": rec.summary_label}, status=status.HTTP_201_CREATED)
