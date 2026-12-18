@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/screenshots/tuula-logo.png" alt="Tuula — Smarter Renting. Better Living." width="340" />
+</p>
+
 # Tuula
 
 **Smarter Renting. Better Living.**
@@ -52,12 +56,12 @@ Platform administrators oversee user accounts, business organisations, published
 
 ![Tuula Central Administration dashboard showing platform KPIs, users, verification, moderation, and audit logs](docs/screenshots/07-admin-governance.png)
 
-### 7. Mobile-First Responsive Experience
-Designed for Uganda's smartphone-first internet — tested cleanly across **360px–1440px** viewports with fast, uncluttered navigation and accessible contrast.
+### 7. Mobile-First & Dark Mode Experiences
+Designed for Uganda's smartphone-first internet with complete, individually tuned **Light** and **Dark** themes (zero-flash preference persistence) — verified with **zero horizontal overflow across `360px`, `390px`, `430px`, `768px`, `1024px`, and `1440px`**.
 
-<p align="center">
-  <img src="docs/screenshots/08-mobile-responsive.png" alt="Tuula mobile-responsive marketplace view on a 390px smartphone screen" width="320" />
-</p>
+| Dark Mode Marketplace (Desktop) | Mobile Light (`390×844`) | Mobile Dark (`390×844`) |
+|---|---|---|
+| ![Tuula Marketplace Dark Mode](docs/screenshots/09-marketplace-dark.png) | ![Tuula Mobile Light Mode](docs/screenshots/08-mobile-responsive.png) | ![Tuula Mobile Dark Mode](docs/screenshots/10-mobile-dark.png) |
 
 ---
 

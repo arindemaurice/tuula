@@ -31,15 +31,15 @@
 ## Current Session State
 
 - **Current stage:** 20 — Pilot and production operations (Next)
-- **Current task:** Trial data & Kampala photography seeded (local + Neon staging), security findings (`SEC-009`–`SEC-012`) & API/UI bugs (`BUG-01`–`BUG-04`) fixed, verified, and tracked on GitHub Issues (`#22`–`#25`).
+- **Current task:** Complete UI/UX redesign delivered with official Tuula brand logo, light/dark themes, varied Kampala property photography, runtime `/api/media/` proxy, sidebar workspaces (`/business`, `/tenant`, `/admin`), and refreshed desktop/mobile screenshots (`360px–1440px` zero-overflow verified).
 - **Completed tasks:**
   - All backend APIs (`30/30` pytest passing, `0` OpenAPI errors, `pip check` clean), including Central Admin endpoints, direct `POST /api/v1/tenancies/`, `?mine=1`, renewed tenancy overlap check, and strict `SECRET_KEY` + `is_relative_to` + `maintenance.manage` enforcement.
-  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies with path sanitization & CSRF `Origin` checks, `16` routes built, `0` TypeScript errors, `0` production npm vulnerabilities).
+  - Website (`web/`, Next.js 16.5.2 + HttpOnly BFF cookies + `/api/media/[...path]` runtime proxy, `16` routes built + `/api/media`, `0` TypeScript errors, complete Light `#F7F9FC` & Dark `#0B1220` themes, official vector `TuulaLogo`, reusable `WorkspaceShell`, `TrustBadge`, `MiniAreaChart`, and `ModalDrawer` primitives).
   - Flutter (`mobile/`, all 5 screens implemented, `flutter test` `1/1` passed; iOS signing requires macOS/Xcode).
-  - Local SQLite and Neon staging PostgreSQL 16 (`cool-frost-37836692`): seeded with 4 verified trial accounts (`admin`, `landlord`, `agent`, `tenant`), bundled Kampala photos (`backend/apps/common/seed_images/`), 3 properties, 5 units, 3 published listings, approved application (`K-102`), vacant unit (`B-202`), and active tenancy with pending rent charge (`N-201`). Credentials stored ONLY in gitignored local `passwords.md`.
+  - Local SQLite and Neon staging PostgreSQL 16 (`cool-frost-37836692`): seeded with 4 verified trial accounts (`admin`, `landlord`, `agent`, `tenant`), 7 authentic Kampala photos (`backend/apps/common/seed_images/`, unique cover photos per listing), 3 properties, 5 units, 3+ published listings, approved application (`K-102`), vacant unit (`B-202`), and active tenancy with pending rent charge (`N-201`). Credentials stored ONLY in gitignored local `passwords.md`.
 - **Failed tests:** None
 - **Open issues:** GitHub `#20` (`STORAGE_BACKEND=s3`), `#21` (pre-pilot E2E/load/iOS/legal gates), plus local `ENV-001`–`ENV-003`
 - **Security findings:** `SEC-001`, `SEC-003`–`SEC-012` Resolved; `SEC-002` Info only.
-- **Last verified commit:** `70d976c` (`main`, updated on next commit)
-- **Last successful test:** `pytest` (`30/30`), `tsc --noEmit`, `next build` (`16` routes), `npm audit --omit=dev` (`0` vulns), `flutter test` (`1/1`).
+- **Last verified commit:** `a037996` (`main`, updated on next commits)
+- **Last successful test:** `pytest` (`30/30`), `tsc --noEmit` (`0` errors), `next build` (`16/16` routes), headless Chrome responsive overflow audit (`360/390/430/768/1024/1440px` ALL OK across `/`, `/listings/[id]`, `/business`, `/tenant`, `/admin`).
 - **Exact next task:** Deploy Django API + Next.js Web to staging/production hosting with `DATABASE_URL` and S3 object storage, then launch Kampala pilot.
