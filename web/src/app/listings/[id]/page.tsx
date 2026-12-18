@@ -3,25 +3,32 @@
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  BadgeCheck,
   Bath,
   BedDouble,
   Bookmark,
   Building2,
   Calendar,
+  Car,
   ChevronLeft,
   ChevronRight,
+  Droplets,
   FileCheck,
   Flag,
   MapPin,
   Maximize2,
   MessageSquare,
   Share2,
-  ShieldAlert,
+  Shield,
+  ShieldCheck,
+  Trees,
+  Wifi,
   X,
+  Zap,
   ZoomIn,
 } from "lucide-react";
 import { ApiError, apiFetch, formatUGX, ListingItem, mediaUrl } from "@/lib/api";
+import { PropertyCard } from "@/components/PropertyCard";
+import { TrustBadge, inferTrustBadge } from "@/components/TrustBadge";
 
 const REPORT_REASONS = [
   { code: "property-does-not-exist", label: "Property does not exist" },
@@ -40,6 +47,16 @@ const ROLE_LABELS: Record<string, string> = {
   agent: "Authorised Agent",
 };
 
+const AMENITY_META: Record<string, { label: string; Icon: typeof Droplets }> = {
+  water: { label: "NWSC Water", Icon: Droplets },
+  yaka_prepaid: { label: "Prepaid Yaka Power", Icon: Zap },
+  backup_power: { label: "Backup Power", Icon: Zap },
+  security: { label: "24/7 Security", Icon: Shield },
+  parking: { label: "Parking", Icon: Car },
+  wifi: { label: "Wi-Fi Ready", Icon: Wifi },
+  compound: { label: "Gated Compound", Icon: Trees },
+};
+
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [listing, setListing] = useState<ListingItem | null>(null);
@@ -54,7 +71,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const touchStartX = useRef<number | null>(null);
 
   const [actionTab, setActionTab] = useState<"enquire" | "viewing" | "apply">("enquire");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: "info" | "success" | "error"; text: string } | null>(null);
 
   const [enquiryMsg, setEnquiryMsg] = useState("");
   const [viewingDate, setViewingDate] = useState("");
@@ -62,6 +79,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [occupantsCount, setOccupantsCount] = useState("1");
   const [appNotes, setAppNotes] = useState("");
 
+  const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("property-does-not-exist");
   const [reportDetails, setReportDetails] = useState("");
   const [reportRef, setReportRef] = useState<string | null>(null);
@@ -75,7 +93,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     apiFetch<ListingItem>(`/listings/${id}/`)
       .then(async (data) => {
         setListing(data);
-        // Track recently viewed in localStorage for Tenant workspace
         try {
           const prev: Array<{
             id: string;
@@ -113,6 +130,24 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       .finally(() => setLoading(false));
   }, [id]);
 
+  // Keyboard navigation for gallery / lightbox
+  useEffect(() => {
+    if (!lightboxOpen || !listing?.media?.length) return;
+    const len = listing.media.length;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightboxOpen(false);
+        setZoomed(false);
+      } else if (e.key === "ArrowRight") {
+        setActiveImgIdx((i) => (i + 1) % len);
+      } else if (e.key === "ArrowLeft") {
+        setActiveImgIdx((i) => (i - 1 + len) % len);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen, listing]);
+
   const handleApiAction = async (fn: () => Promise<void>) => {
     setNotice(null);
     try {
@@ -120,9 +155,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setAuthenticated(false);
-        setNotice("Please log in or register to continue.");
+        setNotice({ kind: "error", text: "Please log in or register to continue." });
       } else {
-        setNotice(err instanceof Error ? err.message : "Action failed.");
+        setNotice({ kind: "error", text: err instanceof Error ? err.message : "Action failed." });
       }
     }
   };
@@ -135,7 +170,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         body: JSON.stringify({ message: enquiryMsg }),
       });
       setEnquiryMsg("");
-      setNotice("Enquiry sent to the authorised advertiser.");
+      setNotice({ kind: "success", text: "Enquiry sent to the authorised advertiser." });
     });
   };
 
@@ -147,7 +182,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         body: JSON.stringify({ proposed_at: new Date(viewingDate).toISOString() }),
       });
       setViewingDate("");
-      setNotice("Viewing request submitted. Track it in your Tenant Portal.");
+      setNotice({ kind: "success", text: "Viewing request submitted. Track it in your Tenant Portal." });
     });
   };
 
@@ -163,14 +198,14 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         }),
       });
       setAppNotes("");
-      setNotice("Rental application submitted. Track status in your Tenant Portal.");
+      setNotice({ kind: "success", text: "Rental application submitted. Track status in your Tenant Portal." });
     });
   };
 
   const handleSave = () =>
     handleApiAction(async () => {
       await apiFetch("/me/saved-listings/", { method: "POST", body: JSON.stringify({ listing: id }) });
-      setNotice("Saved to your shortlist.");
+      setNotice({ kind: "success", text: "Saved to your shortlist." });
     });
 
   const handleShare = async () => {
@@ -180,7 +215,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         await navigator.share({ title: listing?.headline || "Tuula Listing", url });
       } else {
         await navigator.clipboard.writeText(url);
-        setNotice("Listing link copied to clipboard.");
+        setNotice({ kind: "info", text: "Listing link copied to clipboard." });
       }
     } catch {
       // cancelled
@@ -197,27 +232,29 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setReportRef(res.reference_code);
       setReportDetails("");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not submit report.");
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not submit report." });
     }
   };
 
   if (loading) {
     return (
-      <div className="tuula-container" style={{ paddingTop: 32 }}>
-        <div className="skeleton" style={{ height: 360 }} />
+      <div className="tuula-container" style={{ paddingTop: 28 }}>
+        <div className="skeleton" style={{ height: 420, marginBottom: 20 }} />
+        <div className="tuula-grid tuula-grid-2">
+          <div className="skeleton" style={{ height: 220 }} />
+          <div className="skeleton" style={{ height: 220 }} />
+        </div>
       </div>
     );
   }
 
   if (error || !listing) {
     return (
-      <div className="tuula-container" style={{ paddingTop: 48 }}>
-        <div className="tuula-card" style={{ padding: 32, textAlign: "center" }}>
-          <h2>Listing unavailable</h2>
-          <p style={{ color: "var(--text-secondary)" }}>{error || "This listing could not be found."}</p>
-          <Link href="/" className="tuula-btn-primary">
-            Back to Discovery
-          </Link>
+      <div className="tuula-container" style={{ paddingTop: 56, maxWidth: 540 }}>
+        <div className="tuula-card" style={{ padding: 36, textAlign: "center" }}>
+          <h2 style={{ marginTop: 0 }}>Listing unavailable</h2>
+          <p className="tuula-muted">{error || "This listing could not be found."}</p>
+          <Link href="/" className="tuula-btn-primary">Back to Discovery</Link>
         </div>
       </div>
     );
@@ -226,6 +263,13 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const { advertiser } = listing;
   const media = listing.media || [];
   const activeMedia = media[activeImgIdx];
+  const badgeKind = inferTrustBadge(advertiser.verification);
+  const initials = advertiser.display_name
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -239,426 +283,490 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   };
 
   return (
-    <div className="tuula-container" style={{ paddingTop: 22, paddingBottom: 96 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-        <Link href="/" style={{ fontSize: 14, color: "var(--brand-primary)", textDecoration: "none", fontWeight: 600 }}>
+    <div className="tuula-container" style={{ paddingTop: 20, paddingBottom: 92 }}>
+      {/* Breadcrumb & Quick Actions */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+        <Link href="/" style={{ fontSize: 13.5, color: "var(--brand-primary)", textDecoration: "none", fontWeight: 700 }}>
           &larr; Back to Kampala Listings
         </Link>
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={handleSave} className="tuula-btn-secondary" style={{ minHeight: 38 }}>
-            <Bookmark size={15} /> Save
+          <button type="button" onClick={handleSave} className="tuula-btn-secondary tuula-btn-sm">
+            <Bookmark size={14} /> Save
           </button>
-          <button type="button" onClick={handleShare} className="tuula-btn-secondary" style={{ minHeight: 38 }}>
-            <Share2 size={15} /> Share
+          <button type="button" onClick={handleShare} className="tuula-btn-secondary tuula-btn-sm">
+            <Share2 size={14} /> Share
           </button>
         </div>
       </div>
 
-      {/* Interactive Property Gallery */}
-      <div className="tuula-card" style={{ marginTop: 14, padding: 14 }}>
-        {media.length > 0 && activeMedia ? (
-          <>
-            <div
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              style={{ position: "relative", borderRadius: 12, overflow: "hidden", background: "var(--brand-navy)", height: "clamp(240px, 45vw, 440px)" }}
-            >
-              <img
-                src={mediaUrl(activeMedia.storage_key)}
-                alt={activeMedia.caption || listing.headline}
-                onClick={() => setLightboxOpen(true)}
-                style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "zoom-in", display: "block" }}
-              />
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(true)}
-                aria-label="Open full-screen viewer"
-                style={{ position: "absolute", top: 12, right: 12, background: "rgba(15,37,68,0.8)", color: "#ffffff", border: "none", borderRadius: 8, padding: "6px 10px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600 }}
-              >
-                <Maximize2 size={14} /> Full Screen
-              </button>
-              <span style={{ position: "absolute", bottom: 12, right: 12, background: "rgba(15,37,68,0.82)", color: "#ffffff", padding: "4px 10px", borderRadius: 9999, fontSize: 12, fontWeight: 600 }}>
-                {activeImgIdx + 1} / {media.length}
-              </span>
-              {media.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setActiveImgIdx((i) => (i - 1 + media.length) % media.length)}
-                    aria-label="Previous photo"
-                    style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", width: 40, height: 40, borderRadius: 9999, border: "none", background: "rgba(255,255,255,0.92)", color: "#0f2544", cursor: "pointer" }}
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveImgIdx((i) => (i + 1) % media.length)}
-                    aria-label="Next photo"
-                    style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", width: 40, height: 40, borderRadius: 9999, border: "none", background: "rgba(255,255,255,0.92)", color: "#0f2544", cursor: "pointer" }}
-                  >
-                    <ChevronRight size={20} />
-                  </button>
-                </>
-              )}
-            </div>
-            {activeMedia.caption && (
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 8 }}>{activeMedia.caption}</div>
-            )}
-            {media.length > 1 && (
-              <div className="tuula-scroll-row" style={{ marginTop: 10 }}>
-                {media.map((m, idx) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setActiveImgIdx(idx)}
-                    style={{
-                      padding: 0,
-                      border: idx === activeImgIdx ? "2px solid var(--brand-primary)" : "1px solid var(--border-subtle)",
-                      borderRadius: 8,
-                      overflow: "hidden",
-                      width: 84,
-                      height: 60,
-                      flexShrink: 0,
-                      cursor: "pointer",
-                      background: "none",
-                    }}
-                  >
-                    <img src={mediaUrl(m.storage_key)} alt={m.caption || listing.headline} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <div
-            style={{
-              height: 220,
-              borderRadius: 12,
-              background: "linear-gradient(135deg, #0f2544 0%, #1d63ed 100%)",
-              color: "#ffffff",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-            }}
-          >
-            <Building2 size={42} />
-            <div style={{ fontWeight: 600, fontSize: 15 }}>No photographs uploaded by advertiser yet</div>
-            <div style={{ fontSize: 12, opacity: 0.85 }}>Use Contact Advertiser below to request viewing or photos</div>
-          </div>
-        )}
-      </div>
-
-      {/* Full-Screen Lightbox with Zoom */}
-      {lightboxOpen && activeMedia && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(9, 19, 34, 0.94)",
-            zIndex: 100,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 20,
-          }}
-        >
-          <div style={{ position: "absolute", top: 18, right: 20, display: "flex", gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => setZoomed((z) => !z)}
-              aria-label="Toggle zoom"
-              style={{ background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
-            >
-              <ZoomIn size={18} />
-            </button>
-            <button
-              type="button"
-              onClick={() => { setLightboxOpen(false); setZoomed(false); }}
-              aria-label="Close full-screen viewer"
-              style={{ background: "#ffffff", border: "none", borderRadius: 9999, width: 40, height: 40, cursor: "pointer" }}
-            >
-              <X size={20} />
-            </button>
-          </div>
-          <img
-            src={mediaUrl(activeMedia.storage_key)}
-            alt={listing.headline}
-            style={{
-              maxWidth: zoomed ? "98vw" : "88vw",
-              maxHeight: zoomed ? "90vh" : "80vh",
-              borderRadius: 12,
-              objectFit: "contain",
-              transform: zoomed ? "scale(1.15)" : "scale(1)",
-              transition: "transform 180ms ease",
-            }}
-          />
-          <div style={{ color: "#e2e8f0", fontSize: 13, marginTop: 10 }}>
-            {activeImgIdx + 1} / {media.length} {activeMedia.caption ? `• ${activeMedia.caption}` : ""}
-          </div>
-        </div>
-      )}
-
+      {/* Main Layout: Gallery + Details (Left) | Advertiser & Action Panel (Right) */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))",
-          gap: 24,
-          marginTop: 20,
+          gridTemplateColumns: "minmax(0, 1.55fr) minmax(300px, 1fr)",
+          gap: 22,
           alignItems: "start",
         }}
+        className="tuula-listing-detail-grid"
       >
-        <section className="tuula-card" style={{ padding: 24, minWidth: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-primary)", textTransform: "uppercase" }}>
-              {listing.property_type.replace("_", " ")} &bull; {listing.property_title}
-            </span>
-            <span style={{ fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 9999, background: "var(--status-success-bg)", color: "var(--status-success-fg)" }}>
-              {listing.status}
-            </span>
-          </div>
+        <style>{`@media (max-width: 960px) { .tuula-listing-detail-grid { grid-template-columns: 1fr !important; } }`}</style>
 
-          <h1 style={{ margin: "8px 0", fontSize: 28 }}>{listing.headline}</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)", fontSize: 14 }}>
-            <MapPin size={16} />
-            {listing.neighbourhood}, {listing.district}
-          </div>
-
-          <div className="money-tabular" style={{ marginTop: 16, fontSize: 26, fontWeight: 700, color: "var(--brand-primary)" }}>
-            {formatUGX(listing.rent_amount)} / {listing.rent_frequency}
-          </div>
-          <div className="money-tabular" style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>
-            Security deposit: {formatUGX(listing.deposit_amount)} &bull; Available from {listing.available_from}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 18, marginTop: 16, padding: "12px 0", borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)", fontSize: 14 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <BedDouble size={16} /> <strong>{listing.bedrooms}</strong> Bedrooms
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Bath size={16} /> <strong>{listing.bathrooms}</strong> Bathrooms
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Calendar size={16} /> Move-in {listing.available_from}
-            </span>
-          </div>
-
-          <h2 style={{ marginTop: 20, fontSize: 17 }}>Property Description</h2>
-          <p style={{ lineHeight: 1.65, color: "var(--text-secondary)", whiteSpace: "pre-line" }}>{listing.description}</p>
-
-          {listing.house_rules && (
-            <>
-              <h2 style={{ marginTop: 18, fontSize: 17 }}>House Rules</h2>
-              <p style={{ lineHeight: 1.6, color: "var(--text-secondary)" }}>{listing.house_rules}</p>
-            </>
-          )}
-
-          {listing.amenities.length > 0 && (
-            <>
-              <h2 style={{ marginTop: 20, fontSize: 17 }}>Amenities &amp; Utilities</h2>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {listing.amenities.map((a) => (
-                  <span key={a} style={{ padding: "5px 12px", borderRadius: 9999, background: "var(--bg-surface-muted)", fontSize: 13 }}>
-                    {a.replace("_", " ")}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-
-          {otherListings.length > 0 && (
-            <div style={{ marginTop: 26, paddingTop: 18, borderTop: "1px solid var(--border-subtle)" }}>
-              <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>Other Properties from {advertiser.display_name}</h2>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 12 }}>
-                {otherListings.map((ol) => (
-                  <Link
-                    key={ol.id}
-                    href={`/listings/${ol.id}`}
-                    style={{ padding: 12, borderRadius: 12, border: "1px solid var(--border-subtle)", textDecoration: "none", color: "inherit" }}
+        {/* Left Column */}
+        <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
+          {/* Interactive Gallery Card */}
+          <div className="tuula-card" style={{ padding: 14 }}>
+            {media.length > 0 && activeMedia ? (
+              <>
+                <div
+                  onTouchStart={handleTouchStart}
+                  onTouchEnd={handleTouchEnd}
+                  style={{
+                    position: "relative",
+                    borderRadius: 12,
+                    overflow: "hidden",
+                    background: "#0B1220",
+                    aspectRatio: "16 / 10",
+                  }}
+                >
+                  <img
+                    src={mediaUrl(activeMedia.storage_key)}
+                    alt={activeMedia.caption || listing.headline}
+                    onClick={() => setLightboxOpen(true)}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "zoom-in", display: "block" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Open fullscreen gallery"
+                    style={{
+                      position: "absolute",
+                      top: 12,
+                      right: 12,
+                      background: "rgba(11,18,32,0.78)",
+                      color: "#FFFFFF",
+                      border: "none",
+                      borderRadius: 8,
+                      padding: "6px 11px",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      fontSize: 12,
+                      fontWeight: 600,
+                    }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{ol.headline}</div>
-                    <div className="money-tabular" style={{ fontSize: 13, color: "var(--brand-primary)", fontWeight: 700, marginTop: 4 }}>
-                      {formatUGX(ol.rent_amount)}
-                    </div>
-                  </Link>
-                ))}
+                    <Maximize2 size={14} /> Fullscreen
+                  </button>
+                  <span
+                    style={{
+                      position: "absolute",
+                      bottom: 12,
+                      right: 12,
+                      background: "rgba(11,18,32,0.82)",
+                      color: "#FFFFFF",
+                      padding: "4px 10px",
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {activeImgIdx + 1} / {media.length}
+                  </span>
+                  {media.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveImgIdx((i) => (i - 1 + media.length) % media.length)}
+                        aria-label="Previous photo"
+                        style={{
+                          position: "absolute",
+                          left: 12,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          width: 40,
+                          height: 40,
+                          borderRadius: 9999,
+                          border: "none",
+                          background: "rgba(255,255,255,0.92)",
+                          color: "#102A56",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <ChevronLeft size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveImgIdx((i) => (i + 1) % media.length)}
+                        aria-label="Next photo"
+                        style={{
+                          position: "absolute",
+                          right: 12,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          width: 40,
+                          height: 40,
+                          borderRadius: 9999,
+                          border: "none",
+                          background: "rgba(255,255,255,0.92)",
+                          color: "#102A56",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <ChevronRight size={20} />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {activeMedia.caption && (
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 8 }}>{activeMedia.caption}</div>
+                )}
+
+                {media.length > 1 && (
+                  <div className="tuula-scroll-row" style={{ marginTop: 10 }}>
+                    {media.map((m, idx) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setActiveImgIdx(idx)}
+                        aria-label={`View photo ${idx + 1}`}
+                        style={{
+                          padding: 0,
+                          border: idx === activeImgIdx ? "2.5px solid var(--brand-primary)" : "1px solid var(--border-subtle)",
+                          borderRadius: 8,
+                          overflow: "hidden",
+                          width: 92,
+                          height: 62,
+                          flexShrink: 0,
+                          cursor: "pointer",
+                          background: "var(--bg-surface-muted)",
+                          opacity: idx === activeImgIdx ? 1 : 0.78,
+                        }}
+                      >
+                        <img
+                          src={mediaUrl(m.storage_key)}
+                          alt={m.caption || `Photo ${idx + 1}`}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div
+                style={{
+                  aspectRatio: "16 / 9",
+                  borderRadius: 12,
+                  background: "linear-gradient(135deg, #102A56 0%, #1677FF 100%)",
+                  color: "#FFFFFF",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Building2 size={42} />
+                <div style={{ marginTop: 8, fontSize: 14, fontWeight: 600 }}>Photos not uploaded yet</div>
+              </div>
+            )}
+          </div>
+
+          {/* Property Details Card */}
+          <div className="tuula-card" style={{ padding: 24, display: "grid", gap: 20 }}>
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: "var(--brand-primary)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  {listing.property_type.replace("_", " ")} &bull; {listing.property_title}
+                </span>
+                <span className="tuula-badge tuula-badge-success">{listing.status}</span>
+              </div>
+              <h1 style={{ margin: "0 0 8px", fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, lineHeight: 1.2 }}>
+                {listing.headline}
+              </h1>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)", fontSize: 14 }}>
+                <MapPin size={15} style={{ color: "var(--brand-orange)" }} />
+                {listing.neighbourhood}, {listing.district}, Uganda
               </div>
             </div>
-          )}
-        </section>
 
-        <aside id="contact-panel" style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
-          {/* Advertiser Identity Panel */}
-          <div className="tuula-card" style={{ padding: 20 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em", marginBottom: 8 }}>
-              RESPONSIBLE ADVERTISER
-            </div>
-            <div style={{ fontSize: 19, fontWeight: 700 }}>{advertiser.display_name}</div>
-            <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 2 }}>
-              {ROLE_LABELS[advertiser.advertiser_type] || "Advertiser"} &bull; {advertiser.active_listings_count} active listing{advertiser.active_listings_count === 1 ? "" : "s"}
-            </div>
+            {/* Key Specs Row */}
             <div
               style={{
-                marginTop: 12,
-                padding: 10,
-                borderRadius: 10,
-                background: advertiser.verification.is_verified ? "var(--status-success-bg)" : "var(--status-warning-bg)",
-                color: advertiser.verification.is_verified ? "var(--status-success-fg)" : "var(--status-warning-fg)",
-                fontSize: 13,
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))",
+                gap: 10,
               }}
             >
-              {advertiser.verification.is_verified ? <BadgeCheck size={16} /> : <ShieldAlert size={16} />}
-              <span>{advertiser.verification.label}</span>
+              <div style={{ padding: 12, borderRadius: 12, background: "var(--bg-surface-muted)" }}>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 600 }}>Monthly Rent</div>
+                <div className="money-tabular" style={{ fontSize: 17, fontWeight: 800, color: "var(--brand-primary)", marginTop: 2 }}>
+                  {formatUGX(listing.rent_amount)}
+                </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 12, background: "var(--bg-surface-muted)" }}>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 600 }}>Security Deposit</div>
+                <div className="money-tabular" style={{ fontSize: 17, fontWeight: 800, marginTop: 2 }}>
+                  {formatUGX(listing.deposit_amount)}
+                </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 12, background: "var(--bg-surface-muted)" }}>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 600 }}>Layout</div>
+                <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4, display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><BedDouble size={15} /> {listing.bedrooms}</span>
+                  <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Bath size={15} /> {listing.bathrooms}</span>
+                </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 12, background: "var(--bg-surface-muted)" }}>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 600 }}>Available From</div>
+                <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Calendar size={14} /> {listing.available_from}
+                </div>
+              </div>
             </div>
-            <Link href={advertiser.public_profile_path} className="tuula-btn-secondary" style={{ width: "100%", marginTop: 12 }}>
+
+            {/* Description */}
+            <div>
+              <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 800 }}>About this property</h2>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.68, color: "var(--text-secondary)" }}>
+                {listing.description || "Contact the authorised advertiser for full unit details and viewing schedule."}
+              </p>
+            </div>
+
+            {/* Amenities & Utilities */}
+            {listing.amenities && listing.amenities.length > 0 && (
+              <div>
+                <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 800 }}>Amenities &amp; Utilities</h2>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {listing.amenities.map((am) => {
+                    const meta = AMENITY_META[am];
+                    const Icon = meta?.Icon || ShieldCheck;
+                    return (
+                      <span
+                        key={am}
+                        className="tuula-badge tuula-badge-neutral"
+                        style={{ padding: "7px 12px", fontSize: 12.5, fontWeight: 600 }}
+                      >
+                        <Icon size={14} style={{ color: "var(--brand-primary)" }} />
+                        {meta?.label || am.replace("_", " ")}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* House Rules */}
+            {listing.house_rules && (
+              <div>
+                <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800 }}>House Rules &amp; Terms</h2>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--text-secondary)" }}>
+                  {listing.house_rules}
+                </p>
+              </div>
+            )}
+
+            {/* Report Suspicious Listing */}
+            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 16 }}>
+              <button
+                type="button"
+                onClick={() => setShowReportForm((s) => !s)}
+                className="tuula-btn-danger tuula-btn-sm"
+              >
+                <Flag size={14} /> {showReportForm ? "Hide Report Form" : "Report Suspicious Listing"}
+              </button>
+              {reportRef && (
+                <div className="tuula-badge tuula-badge-success" style={{ marginTop: 10, display: "inline-flex" }}>
+                  Report submitted — Reference: {reportRef}
+                </div>
+              )}
+              {showReportForm && (
+                <form onSubmit={submitReport} style={{ marginTop: 14, display: "grid", gap: 10 }}>
+                  <div>
+                    <label htmlFor="report-reason" className="tuula-label">Reason for report</label>
+                    <select id="report-reason" className="tuula-select" value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
+                      {REPORT_REASONS.map((r) => (
+                        <option key={r.code} value={r.code}>{r.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="report-details" className="tuula-label">Details / evidence</label>
+                    <textarea
+                      id="report-details"
+                      className="tuula-textarea"
+                      placeholder="Describe what seems inaccurate or suspicious..."
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="tuula-btn-danger" style={{ justifySelf: "start" }}>
+                    Submit Report to Trust &amp; Safety
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Advertiser Panel & Action Tabs */}
+        <aside id="contact-panel" style={{ display: "grid", gap: 16, position: "sticky", top: 88 }}>
+          {/* Advertiser Card */}
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: "var(--text-secondary)", marginBottom: 12 }}>
+              RESPONSIBLE ADVERTISER
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 9999,
+                  background: "linear-gradient(135deg, #102A56 0%, #1677FF 100%)",
+                  color: "#FFFFFF",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontWeight: 800,
+                  fontSize: 16,
+                  flexShrink: 0,
+                }}
+              >
+                {initials}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>{advertiser.display_name}</div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  {ROLE_LABELS[advertiser.advertiser_type] || "Advertiser"} &bull; {advertiser.active_listings_count} active listing{advertiser.active_listings_count === 1 ? "" : "s"}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <TrustBadge kind={badgeKind} label={advertiser.verification.label} />
+              <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                Tuula clearly separates identity checks, advertising authority checks, and property checks. Inspect before paying any deposit.
+              </p>
+            </div>
+
+            <Link href={advertiser.public_profile_path} className="tuula-btn-secondary tuula-btn-sm" style={{ width: "100%" }}>
               View Advertiser Profile
             </Link>
           </div>
 
-          {/* Enquire / Request Viewing / Apply */}
+          {/* Interactive Contact / Viewing / Application Card */}
           <div className="tuula-card" style={{ padding: 20 }}>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-              <button
-                type="button"
-                onClick={() => setActionTab("enquire")}
-                className={`tuula-pill ${actionTab === "enquire" ? "tuula-pill-active" : ""}`}
-              >
-                <MessageSquare size={14} /> Enquire
-              </button>
-              <button
-                type="button"
-                onClick={() => setActionTab("viewing")}
-                className={`tuula-pill ${actionTab === "viewing" ? "tuula-pill-active" : ""}`}
-              >
-                <Calendar size={14} /> Viewing
-              </button>
-              <button
-                type="button"
-                onClick={() => setActionTab("apply")}
-                className={`tuula-pill ${actionTab === "apply" ? "tuula-pill-active" : ""}`}
-              >
-                <FileCheck size={14} /> Apply
-              </button>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 14 }}>
+              {[
+                { id: "enquire", label: "Enquire", Icon: MessageSquare },
+                { id: "viewing", label: "Viewing", Icon: Calendar },
+                { id: "apply", label: "Apply", Icon: FileCheck },
+              ].map(({ id: tId, label, Icon }) => {
+                const active = actionTab === tId;
+                return (
+                  <button
+                    key={tId}
+                    type="button"
+                    onClick={() => { setActionTab(tId as "enquire" | "viewing" | "apply"); setNotice(null); }}
+                    className={active ? "tuula-btn-primary tuula-btn-sm" : "tuula-btn-secondary tuula-btn-sm"}
+                    style={{ fontSize: 12.5, padding: "0 8px" }}
+                  >
+                    <Icon size={13} /> {label}
+                  </button>
+                );
+              })}
             </div>
 
             {notice && (
-              <div style={{ fontSize: 13, padding: 10, borderRadius: 8, background: "var(--status-info-bg)", color: "var(--status-info-fg)", marginBottom: 12 }}>
-                {notice}
+              <div
+                role="status"
+                className={`tuula-badge ${
+                  notice.kind === "success"
+                    ? "tuula-badge-success"
+                    : notice.kind === "error"
+                      ? "tuula-badge-danger"
+                      : "tuula-badge-info"
+                }`}
+                style={{ width: "100%", justifyContent: "flex-start", whiteSpace: "normal", padding: "10px 12px", borderRadius: 10, marginBottom: 12, fontWeight: 600 }}
+              >
+                {notice.text}
               </div>
             )}
 
-            {!authenticated ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
-                  Sign in or create a free Tuula account to message {advertiser.display_name}, book a viewing, or submit an application.
-                </p>
-                <div style={{ display: "flex", gap: 10 }}>
-                  <Link href="/login" className="tuula-btn-primary" style={{ flex: 1 }}>
-                    Log in
-                  </Link>
-                  <Link href="/register" className="tuula-btn-secondary" style={{ flex: 1 }}>
-                    Register
-                  </Link>
-                </div>
+            {!authenticated && (
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  background: "var(--brand-primary-soft)",
+                  border: "1px solid var(--status-info-border)",
+                  marginBottom: 12,
+                  fontSize: 12.5,
+                  color: "var(--text-primary)",
+                }}
+              >
+                Sign in to send enquiries, book viewings, or apply.{" "}
+                <Link href="/login" style={{ color: "var(--brand-primary)", fontWeight: 700 }}>Log in</Link> or{" "}
+                <Link href="/register" style={{ color: "var(--brand-orange)", fontWeight: 700 }}>Register</Link>.
               </div>
-            ) : actionTab === "enquire" ? (
-              <form onSubmit={sendEnquiry} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            )}
+
+            {actionTab === "enquire" && (
+              <form onSubmit={sendEnquiry} style={{ display: "grid", gap: 10 }}>
+                <label htmlFor="enq-msg" className="tuula-label">Message to advertiser</label>
                 <textarea
+                  id="enq-msg"
                   required
-                  rows={3}
-                  className="tuula-input"
-                  placeholder="Ask about water, security, photos, or lease terms..."
+                  className="tuula-textarea"
+                  placeholder="Hi, is this unit still available for viewing this week?"
                   value={enquiryMsg}
                   onChange={(e) => setEnquiryMsg(e.target.value)}
                 />
-                <button type="submit" className="tuula-btn-primary">
-                  Send Enquiry
+                <button type="submit" className="tuula-btn-orange">
+                  <MessageSquare size={15} /> Contact Advertiser
                 </button>
               </form>
-            ) : actionTab === "viewing" ? (
-              <form onSubmit={requestViewing} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Preferred Date &amp; Time</label>
+            )}
+
+            {actionTab === "viewing" && (
+              <form onSubmit={requestViewing} style={{ display: "grid", gap: 10 }}>
+                <label htmlFor="view-dt" className="tuula-label">Preferred viewing date &amp; time</label>
                 <input
-                  required
+                  id="view-dt"
                   type="datetime-local"
+                  required
                   className="tuula-input"
                   value={viewingDate}
                   onChange={(e) => setViewingDate(e.target.value)}
                 />
                 <button type="submit" className="tuula-btn-primary">
-                  Request Viewing
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={submitApplication} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Preferred Move-in Date</label>
-                <input
-                  required
-                  type="date"
-                  className="tuula-input"
-                  value={moveInDate}
-                  onChange={(e) => setMoveInDate(e.target.value)}
-                />
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Number of Occupants</label>
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  className="tuula-input"
-                  value={occupantsCount}
-                  onChange={(e) => setOccupantsCount(e.target.value)}
-                />
-                <textarea
-                  rows={2}
-                  className="tuula-input"
-                  placeholder="Optional introduction or notes..."
-                  value={appNotes}
-                  onChange={(e) => setAppNotes(e.target.value)}
-                />
-                <button type="submit" className="tuula-btn-primary">
-                  Submit Rental Application
+                  <Calendar size={15} /> Request Viewing
                 </button>
               </form>
             )}
-          </div>
 
-          {/* Trust & Safety Report Listing */}
-          <div className="tuula-card" style={{ padding: 20 }}>
-            <h2 style={{ margin: "0 0 8px", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
-              <Flag size={16} /> Report Suspicious Listing
-            </h2>
-            <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--text-muted)" }}>
-              Reports trigger human review and never expose your identity to the advertiser.
-            </p>
-            {reportRef ? (
-              <div style={{ padding: 12, borderRadius: 8, background: "var(--status-success-bg)", color: "var(--status-success-fg)", fontSize: 13 }}>
-                Report submitted. Reference: <strong>{reportRef}</strong>
-              </div>
-            ) : (
-              <form onSubmit={submitReport} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <select className="tuula-input" value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
-                  {REPORT_REASONS.map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                <textarea
-                  rows={2}
-                  className="tuula-input"
-                  placeholder="Optional details..."
-                  value={reportDetails}
-                  onChange={(e) => setReportDetails(e.target.value)}
-                />
-                <button type="submit" className="tuula-btn-secondary">
-                  Submit Report
+            {actionTab === "apply" && (
+              <form onSubmit={submitApplication} style={{ display: "grid", gap: 10 }}>
+                <div className="tuula-form-row-2">
+                  <div>
+                    <label htmlFor="app-movein" className="tuula-label">Move-in Date</label>
+                    <input id="app-movein" type="date" required className="tuula-input" value={moveInDate} onChange={(e) => setMoveInDate(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="app-occ" className="tuula-label">Occupants</label>
+                    <input id="app-occ" type="number" min={1} max={15} required className="tuula-input" value={occupantsCount} onChange={(e) => setOccupantsCount(e.target.value)} />
+                  </div>
+                </div>
+                <label htmlFor="app-notes" className="tuula-label">Notes for landlord / manager</label>
+                <textarea id="app-notes" className="tuula-textarea" placeholder="Introduce yourself briefly..." value={appNotes} onChange={(e) => setAppNotes(e.target.value)} />
+                <button type="submit" className="tuula-btn-orange">
+                  <FileCheck size={15} /> Submit Application
                 </button>
               </form>
             )}
@@ -666,18 +774,89 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         </aside>
       </div>
 
-      {/* Sticky Mobile Enquiry Bar */}
+      {/* More from Advertiser */}
+      {otherListings.length > 0 && (
+        <section style={{ marginTop: 36 }}>
+          <h2 style={{ margin: "0 0 14px", fontSize: 20, fontWeight: 800 }}>More from {advertiser.display_name}</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(285px, 100%), 1fr))", gap: 18 }}>
+            {otherListings.map((item) => (
+              <PropertyCard key={item.id} listing={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Sticky Mobile CTA Bar */}
       <div className="tuula-sticky-mobile-bar">
         <div>
-          <div className="money-tabular" style={{ fontWeight: 700, fontSize: 16, color: "var(--brand-primary)" }}>
+          <div className="money-tabular" style={{ fontWeight: 800, fontSize: 15, color: "var(--brand-primary)" }}>
             {formatUGX(listing.rent_amount)}
           </div>
-          <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>/{listing.rent_frequency}</div>
+          <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>per {listing.rent_frequency}</div>
         </div>
-        <a href="#contact-panel" className="tuula-btn-primary" style={{ minHeight: 40 }}>
-          Enquire / Book Viewing
+        <a href="#contact-panel" className="tuula-btn-orange tuula-btn-sm">
+          Contact / Apply
         </a>
       </div>
+
+      {/* Fullscreen Lightbox */}
+      {lightboxOpen && activeMedia && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen property photo viewer"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setLightboxOpen(false);
+              setZoomed(false);
+            }
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 120,
+            background: "rgba(5, 10, 20, 0.94)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div style={{ position: "absolute", top: 16, right: 16, display: "flex", gap: 8 }}>
+            <button type="button" onClick={() => setZoomed((z) => !z)} className="tuula-btn-secondary tuula-btn-sm" aria-label="Toggle zoom">
+              <ZoomIn size={15} /> {zoomed ? "Fit" : "Zoom"}
+            </button>
+            <button type="button" onClick={() => { setLightboxOpen(false); setZoomed(false); }} className="tuula-btn-secondary tuula-btn-sm" aria-label="Close fullscreen">
+              <X size={16} /> Close
+            </button>
+          </div>
+          <img
+            src={mediaUrl(activeMedia.storage_key)}
+            alt={activeMedia.caption || listing.headline}
+            onClick={() => setZoomed((z) => !z)}
+            style={{
+              maxWidth: zoomed ? "none" : "92vw",
+              maxHeight: zoomed ? "none" : "82vh",
+              transform: zoomed ? "scale(1.5)" : "none",
+              transition: "transform 180ms ease",
+              borderRadius: 8,
+              cursor: zoomed ? "zoom-out" : "zoom-in",
+            }}
+          />
+          {media.length > 1 && (
+            <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 14, color: "#FFFFFF" }}>
+              <button type="button" onClick={() => setActiveImgIdx((i) => (i - 1 + media.length) % media.length)} className="tuula-btn-secondary tuula-btn-sm">
+                <ChevronLeft size={16} /> Prev
+              </button>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>{activeImgIdx + 1} / {media.length}</span>
+              <button type="button" onClick={() => setActiveImgIdx((i) => (i + 1) % media.length)} className="tuula-btn-secondary tuula-btn-sm">
+                Next <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

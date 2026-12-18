@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "@/styles/tokens.css";
 import { Navbar } from "@/components/Navbar";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { TuulaLogo } from "@/components/TuulaLogo";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -10,69 +12,98 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Tuula — Smarter Renting. Better Living.",
-  description: "Uganda's connected rental marketplace and property management ecosystem, starting in Kampala.",
+  description: "Uganda's connected rental marketplace and property management ecosystem, launching in Kampala.",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('tuula_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
-        <Navbar />
-        <main style={{ minHeight: "calc(100vh - 220px)", paddingBottom: 64, width: "100%", maxWidth: "100%", overflowX: "clip" }}>{children}</main>
-        <footer
-          style={{
-            background: "var(--brand-navy)",
-            color: "#e2e8f0",
-            padding: "40px 16px 28px",
-            marginTop: 48,
-          }}
-        >
-          <div
-            className="tuula-container"
+        <ThemeProvider>
+          <Navbar />
+          <main style={{ minHeight: "calc(100vh - 220px)", width: "100%", maxWidth: "100%", overflowX: "clip" }}>
+            {children}
+          </main>
+          <footer
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))",
-              gap: 24,
-              marginBottom: 28,
+              background: "#102A56",
+              color: "#E2E8F0",
+              padding: "48px 0 28px",
+              marginTop: 56,
+              borderTop: "1px solid rgba(255,255,255,0.08)",
             }}
           >
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 20, color: "#ffffff" }}>Tuula</div>
-              <div style={{ fontSize: 13, color: "var(--brand-cyan)", marginTop: 4 }}>
-                Smarter Renting. Better Living.
+            <div
+              className="tuula-container"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(210px, 100%), 1fr))",
+                gap: 28,
+                marginBottom: 32,
+              }}
+            >
+              <div>
+                <Link href="/" style={{ textDecoration: "none", display: "inline-flex" }}>
+                  <TuulaLogo variant="dark" height={38} />
+                </Link>
+                <p style={{ fontSize: 13, color: "#B8C7DC", lineHeight: 1.65, marginTop: 14, maxWidth: 280 }}>
+                  A connected Ugandan rental ecosystem uniting tenants, landlords, property managers, and authorised agents.
+                </p>
               </div>
-              <p style={{ fontSize: 13, color: "#cbd5e1", lineHeight: 1.6, marginTop: 10 }}>
-                Uganda-first rental ecosystem connecting tenants, landlords, property managers, and authorised agents.
-              </p>
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: "#ffffff", marginBottom: 10 }}>Marketplace</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-                <Link href="/#search" style={{ color: "#cbd5e1", textDecoration: "none" }}>Browse Kampala Rentals</Link>
-                <Link href="/#categories" style={{ color: "#cbd5e1", textDecoration: "none" }}>Property Categories</Link>
-                <Link href="/saved" style={{ color: "#cbd5e1", textDecoration: "none" }}>Saved Properties</Link>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.05em", color: "#00BCEB", marginBottom: 12 }}>
+                  Marketplace
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 9, fontSize: 13 }}>
+                  <Link href="/#search" style={{ color: "#D6E0EE", textDecoration: "none" }}>Browse Kampala Rentals</Link>
+                  <Link href="/#categories" style={{ color: "#D6E0EE", textDecoration: "none" }}>Property Categories</Link>
+                  <Link href="/saved" style={{ color: "#D6E0EE", textDecoration: "none" }}>Saved Properties</Link>
+                  <Link href="/#how-it-works" style={{ color: "#D6E0EE", textDecoration: "none" }}>How Tuula Works</Link>
+                </div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.05em", color: "#00BCEB", marginBottom: 12 }}>
+                  Workspaces
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 9, fontSize: 13 }}>
+                  <Link href="/tenant" style={{ color: "#D6E0EE", textDecoration: "none" }}>Tenant Portal</Link>
+                  <Link href="/business" style={{ color: "#D6E0EE", textDecoration: "none" }}>Business &amp; Landlord Portal</Link>
+                  <Link href="/workspace" style={{ color: "#D6E0EE", textDecoration: "none" }}>Switch Workspace</Link>
+                  <Link href="/admin" style={{ color: "#D6E0EE", textDecoration: "none" }}>Central Administration</Link>
+                </div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.05em", color: "#FF8A24", marginBottom: 12 }}>
+                  Trust &amp; Safety
+                </div>
+                <p style={{ fontSize: 13, color: "#B8C7DC", lineHeight: 1.65, margin: 0 }}>
+                  Tuula separates identity checks, advertising authority checks, and property checks. Report suspicious or unavailable listings from any property page.
+                </p>
               </div>
             </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: "#ffffff", marginBottom: 10 }}>Workspaces</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-                <Link href="/tenant" style={{ color: "#cbd5e1", textDecoration: "none" }}>Buyer / Tenant Portal</Link>
-                <Link href="/business" style={{ color: "#cbd5e1", textDecoration: "none" }}>Business &amp; Landlord Portal</Link>
-                <Link href="/admin" style={{ color: "#cbd5e1", textDecoration: "none" }}>Central Administration</Link>
-              </div>
+            <div
+              className="tuula-container"
+              style={{
+                borderTop: "1px solid rgba(255,255,255,0.12)",
+                paddingTop: 18,
+                fontSize: 12,
+                color: "#9DB0CC",
+                display: "flex",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              <span>&copy; {new Date().getFullYear()} Tuula Uganda. Smarter Renting. Better Living.</span>
+              <span>Kampala &bull; Wakiso &bull; Entebbe &bull; Mukono</span>
             </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: "#ffffff", marginBottom: 10 }}>Trust &amp; Safety</div>
-              <p style={{ fontSize: 13, color: "#cbd5e1", lineHeight: 1.6, margin: 0 }}>
-                Identity, advertising authority, and property checks are clearly distinguished. Report suspicious listings directly from any property page.
-              </p>
-            </div>
-          </div>
-          <div className="tuula-container" style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 18, fontSize: 12, color: "#94a3b8", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <span>&copy; {new Date().getFullYear()} Tuula Uganda. All rights reserved.</span>
-            <span>Kampala &bull; Wakiso &bull; Entebbe &bull; Mukono</span>
-          </div>
-        </footer>
+          </footer>
+        </ThemeProvider>
       </body>
     </html>
   );

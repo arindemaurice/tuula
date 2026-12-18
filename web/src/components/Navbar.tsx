@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, Briefcase, Building2, Home, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
+import { Bell, Briefcase, Home, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
 import { apiFetch, bffAuth } from "@/lib/api";
+import { useTheme } from "@/components/ThemeProvider";
+import { TuulaLogo } from "@/components/TuulaLogo";
 
 export function Navbar() {
-  const [dark, setDark] = useState(false);
+  const { dark, toggleTheme } = useTheme();
   const [loggedIn, setLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -25,27 +27,14 @@ export function Navbar() {
             setDisplayName(me.profile.display_name);
             setIsAdmin((me.platform_roles || []).some((r) => r === "moderator" || r === "platform_admin"));
             const notifs = await apiFetch<Array<{ read_at: string | null }>>("/notifications/");
-            setUnreadCount(notifs.filter((n) => !n.read_at).length);
+            setUnreadCount(Array.isArray(notifs) ? notifs.filter((n) => !n.read_at).length : 0);
           } catch {
             // ignore
           }
         }
       })
       .catch(() => setLoggedIn(false));
-
-    const savedTheme = localStorage.getItem("tuula_theme");
-    if (savedTheme === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-      setDark(true);
-    }
   }, []);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
-    localStorage.setItem("tuula_theme", next ? "dark" : "light");
-  };
 
   const handleLogout = async () => {
     try {
@@ -60,12 +49,14 @@ export function Navbar() {
   return (
     <header
       style={{
-        background: "var(--brand-navy)",
-        color: "#ffffff",
+        background: "var(--bg-header)",
+        backdropFilter: "blur(12px)",
+        borderBottom: "1px solid var(--border-subtle)",
+        color: "var(--text-primary)",
         position: "sticky",
         top: 0,
         zIndex: 50,
-        boxShadow: "0 2px 12px rgba(15, 37, 68, 0.18)",
+        boxShadow: "var(--shadow-xs)",
       }}
     >
       <div
@@ -78,64 +69,68 @@ export function Navbar() {
           gap: 12,
         }}
       >
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#ffffff" }}>
-          <span
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 10,
-              background: "var(--brand-primary)",
-              color: "#ffffff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Building2 size={20} />
-          </span>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 19, lineHeight: 1.1 }}>Tuula</div>
-            <div style={{ fontSize: 11, color: "var(--brand-cyan)" }}>Smarter Renting. Better Living.</div>
-          </div>
+        <Link href="/" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+          <TuulaLogo variant="auto" height={38} showTagline={true} />
         </Link>
 
-        <nav aria-label="Primary navigation" className="tuula-desktop-only" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Link href="/" style={{ color: "#e2e8f0", textDecoration: "none", padding: "8px 12px", fontSize: 14, fontWeight: 600 }}>
-            Discover
-          </Link>
-          <Link href="/#categories" style={{ color: "#e2e8f0", textDecoration: "none", padding: "8px 12px", fontSize: 14, fontWeight: 600 }}>
-            Categories
-          </Link>
-          <Link href="/saved" style={{ color: "#e2e8f0", textDecoration: "none", padding: "8px 12px", fontSize: 14, fontWeight: 600 }}>
-            Saved
-          </Link>
-          <Link
-            href="/tenant"
-            style={{ color: "#ffffff", textDecoration: "none", padding: "8px 12px", fontSize: 13, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.1)", borderRadius: 8 }}
-          >
+        {/* Primary Desktop Links */}
+        <nav
+          aria-label="Primary navigation"
+          className="tuula-desktop-only"
+          style={{ display: "flex", alignItems: "center", gap: 4 }}
+        >
+          {[
+            { href: "/", label: "Discover" },
+            { href: "/#categories", label: "Categories" },
+            { href: "/saved", label: "Saved" },
+            { href: "/#how-it-works", label: "How it works" },
+            { href: "/#for-businesses", label: "For businesses" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="tuula-btn-ghost tuula-btn-sm"
+              style={{ fontWeight: 600, fontSize: 13.5 }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* Right Controls */}
+        <div className="tuula-desktop-only" style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          <Link href="/tenant" className="tuula-btn-secondary tuula-btn-sm" style={{ gap: 5 }}>
             <Home size={14} /> Tenant
           </Link>
-          <Link
-            href="/business"
-            style={{ color: "#ffffff", textDecoration: "none", padding: "8px 12px", fontSize: 13, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.1)", borderRadius: 8 }}
-          >
+          <Link href="/business" className="tuula-btn-secondary tuula-btn-sm" style={{ gap: 5 }}>
             <Briefcase size={14} /> Business
           </Link>
           {isAdmin && (
             <Link
               href="/admin"
-              style={{ color: "#22d3ee", textDecoration: "none", padding: "8px 12px", fontSize: 13, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(6,182,212,0.15)", borderRadius: 8 }}
+              className="tuula-btn-sm"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                textDecoration: "none",
+                background: "var(--status-danger-bg)",
+                color: "var(--status-danger-fg)",
+                border: "1px solid var(--status-danger-border)",
+                fontWeight: 700,
+              }}
             >
               <ShieldCheck size={14} /> Admin
             </Link>
           )}
           {loggedIn && (
             <Link
-              href="/tenant?tab=notifications"
+              href="/tenant?tab=account"
               aria-label="Notifications"
-              style={{ position: "relative", color: "#ffffff", padding: "8px 10px", display: "inline-flex", alignItems: "center" }}
+              className="tuula-btn-ghost"
+              style={{ position: "relative", width: 36, height: 36, minHeight: 36, padding: 0 }}
             >
-              <Bell size={18} />
+              <Bell size={17} />
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -145,8 +140,8 @@ export function Navbar() {
                     minWidth: 16,
                     height: 16,
                     borderRadius: 9999,
-                    background: "var(--brand-cyan)",
-                    color: "#0f2544",
+                    background: "var(--brand-orange)",
+                    color: "#FFFFFF",
                     fontSize: 10,
                     fontWeight: 700,
                     display: "inline-flex",
@@ -163,37 +158,41 @@ export function Navbar() {
             type="button"
             onClick={toggleTheme}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-            style={{ background: "rgba(255,255,255,0.12)", color: "#ffffff", border: "none", borderRadius: 8, width: 38, height: 38, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            title={dark ? "Switch to light mode" : "Switch to dark mode"}
+            className="tuula-btn-secondary"
+            style={{ width: 36, height: 36, minHeight: 36, padding: 0 }}
           >
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {loggedIn ? (
             <button
               type="button"
               onClick={handleLogout}
               title={displayName || "Account"}
-              style={{ background: "rgba(255,255,255,0.14)", color: "#ffffff", border: "none", borderRadius: 8, height: 38, padding: "0 12px", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+              className="tuula-btn-secondary tuula-btn-sm"
             >
-              <LogOut size={15} /> Log out
+              <LogOut size={14} /> Log out
             </button>
           ) : (
             <>
-              <Link href="/login" style={{ color: "#ffffff", textDecoration: "none", padding: "8px 12px", fontSize: 13, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <User size={15} /> Log in
+              <Link href="/login" className="tuula-btn-ghost tuula-btn-sm">
+                <User size={14} /> Log in
               </Link>
-              <Link href="/register" className="tuula-btn-primary" style={{ minHeight: 38, padding: "0 14px" }}>
+              <Link href="/register" className="tuula-btn-orange tuula-btn-sm">
                 Register
               </Link>
             </>
           )}
-        </nav>
+        </div>
 
-        <div className="tuula-mobile-only" style={{ gap: 8 }}>
+        {/* Mobile Actions */}
+        <div className="tuula-mobile-only" style={{ gap: 6, alignItems: "center", flexShrink: 0 }}>
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Toggle theme"
-            style={{ background: "rgba(255,255,255,0.14)", color: "#ffffff", border: "none", borderRadius: 8, width: 38, height: 38, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            className="tuula-btn-secondary"
+            style={{ width: 38, height: 38, minHeight: 38, padding: 0 }}
           >
             {dark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
@@ -201,30 +200,58 @@ export function Navbar() {
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label="Toggle navigation menu"
-            style={{ background: "rgba(255,255,255,0.14)", color: "#ffffff", border: "none", borderRadius: 8, width: 38, height: 38, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            className="tuula-btn-secondary"
+            style={{ width: 38, height: 38, minHeight: 38, padding: 0 }}
           >
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </div>
 
+      {/* Mobile Dropdown Navigation */}
       {menuOpen && (
-        <div className="tuula-container" style={{ paddingBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-          <Link href="/" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Discover Rentals</Link>
-          <Link href="/saved" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Saved Properties</Link>
-          <Link href="/tenant" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Buyer / Tenant Portal</Link>
-          <Link href="/business" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Business &amp; Landlord Portal</Link>
-          {isAdmin && (
-            <Link href="/admin" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Central Administration</Link>
-          )}
-          {loggedIn ? (
-            <button type="button" onClick={handleLogout} className="tuula-btn-secondary">Log out</button>
-          ) : (
-            <div style={{ display: "flex", gap: 8 }}>
-              <Link href="/login" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ flex: 1 }}>Log in</Link>
-              <Link href="/register" onClick={() => setMenuOpen(false)} className="tuula-btn-primary" style={{ flex: 1 }}>Register</Link>
-            </div>
-          )}
+        <div
+          style={{
+            borderTop: "1px solid var(--border-subtle)",
+            background: "var(--bg-surface)",
+            padding: "14px 14px 18px",
+          }}
+        >
+          <div style={{ display: "grid", gap: 8 }}>
+            <Link href="/" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              Discover Rentals
+            </Link>
+            <Link href="/#categories" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              Property Categories
+            </Link>
+            <Link href="/saved" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              Saved Properties
+            </Link>
+            <Link href="/#how-it-works" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              How It Works
+            </Link>
+            <Link href="/tenant" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              <Home size={15} /> Tenant Workspace
+            </Link>
+            <Link href="/business" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              <Briefcase size={15} /> Business Workspace
+            </Link>
+            {isAdmin && (
+              <Link href="/admin" onClick={() => setMenuOpen(false)} className="tuula-btn-danger" style={{ justifyContent: "flex-start" }}>
+                <ShieldCheck size={15} /> Central Administration
+              </Link>
+            )}
+            {loggedIn ? (
+              <button type="button" onClick={handleLogout} className="tuula-btn-secondary">
+                <LogOut size={15} /> Log out
+              </button>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+                <Link href="/login" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary">Log in</Link>
+                <Link href="/register" onClick={() => setMenuOpen(false)} className="tuula-btn-orange">Register</Link>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </header>

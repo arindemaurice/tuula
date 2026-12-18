@@ -7,14 +7,19 @@ import {
   Bookmark,
   Calendar,
   FileCheck,
+  History,
   Home,
+  LayoutDashboard,
   MessageSquare,
   Search,
   Settings,
+  Trash2,
   Wallet,
   Wrench,
 } from "lucide-react";
 import { apiFetch, formatUGX, ListingItem, mediaUrl, PaginatedResponse, unwrapList } from "@/lib/api";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { PropertyCard } from "@/components/PropertyCard";
 
 interface MeResponse {
   user_id: string;
@@ -101,19 +106,19 @@ interface NotificationItem {
 }
 
 interface SessionItem {
-  id: string;
-  user_agent: string;
+  id: number | string;
+  jti?: string;
   created_at: string;
-  is_current?: boolean;
+  expires_at?: string;
 }
 
-type TenantTab = "overview" | "saved" | "enquiries" | "applications" | "tenancy" | "account";
+type TenantTab = "dashboard" | "saved" | "recent" | "enquiries" | "applications" | "tenancy" | "maintenance" | "account";
 
 export default function TenantWorkspacePage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
-  const [tab, setTab] = useState<TenantTab>("overview");
+  const [tab, setTab] = useState<TenantTab>("dashboard");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [recommended, setRecommended] = useState<ListingItem[]>([]);
@@ -219,12 +224,12 @@ export default function TenantWorkspacePage() {
     }
   }
 
-  if (loading) {
+  if (loading && !me) {
     return (
-      <div className="tuula-container" style={{ paddingTop: "32px", paddingBottom: "48px" }}>
-        <div className="tuula-card" style={{ padding: "32px", marginBottom: "20px" }}>
-          <div className="tuula-skeleton" style={{ height: "28px", width: "40%", marginBottom: "12px" }} />
-          <div className="tuula-skeleton" style={{ height: "16px", width: "60%" }} />
+      <div className="tuula-container" style={{ padding: "32px 16px" }}>
+        <div className="skeleton" style={{ height: 150, marginBottom: 18 }} />
+        <div className="tuula-grid tuula-grid-4">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ height: 96 }} />)}
         </div>
       </div>
     );
@@ -232,16 +237,16 @@ export default function TenantWorkspacePage() {
 
   if (authRequired) {
     return (
-      <div className="tuula-container" style={{ padding: "64px 16px", maxWidth: "600px" }}>
-        <div className="tuula-card" style={{ padding: "32px", textAlign: "center" }}>
-          <Home size={36} style={{ color: "var(--tuula-accent)", margin: "0 auto 12px" }} />
-          <h1 style={{ fontSize: "1.45rem", fontWeight: 800, marginBottom: "8px" }}>Buyer & Tenant Workspace</h1>
-          <p className="tuula-muted" style={{ marginBottom: "20px" }}>
-            Sign in to track your saved properties, enquiries, viewing appointments, rental applications, tenancy agreements, rent receipts, and maintenance requests.
+      <div className="tuula-container" style={{ padding: "72px 16px", maxWidth: 560 }}>
+        <div className="tuula-card" style={{ padding: 36, textAlign: "center" }}>
+          <Home size={40} style={{ color: "var(--brand-primary)", margin: "0 auto 12px" }} />
+          <h1 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 8px" }}>Your Tenant Home Portal</h1>
+          <p className="tuula-muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "0 0 22px" }}>
+            Sign in to view saved homes, saved searches, enquiries, viewings, applications, your active tenancy balance, agreements, and maintenance tickets.
           </p>
-          <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/login" className="tuula-btn tuula-btn-primary">Sign in to Tenant Workspace</Link>
-            <Link href="/register" className="tuula-btn tuula-btn-secondary">Create Account</Link>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <Link href="/login" className="tuula-btn-primary">Sign in to Tenant Portal</Link>
+            <Link href="/register" className="tuula-btn-orange">Create Account</Link>
           </div>
         </div>
       </div>
@@ -249,461 +254,519 @@ export default function TenantWorkspacePage() {
   }
 
   const unreadCount = notifications.filter((n) => !n.read_at).length;
+  const activeTenancy = tenancies[0];
+  const activeBalance = activeTenancy ? balances[activeTenancy.id] : undefined;
+
+  const navItems = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "saved", label: "Saved Properties", icon: Bookmark, badge: saved.length },
+    { id: "recent", label: "Searches & Recent", icon: History, badge: savedSearches.length + recentlyViewed.length },
+    { id: "enquiries", label: "Enquiries & Viewings", icon: MessageSquare, badge: enquiries.length + viewings.length },
+    { id: "applications", label: "Applications", icon: FileCheck, badge: applications.length },
+    { id: "tenancy", label: "My Home & Rent", icon: Wallet, badge: tenancies.length },
+    { id: "maintenance", label: "Maintenance", icon: Wrench, badge: maintenance.length },
+    { id: "account", label: "Notifications & Account", icon: Settings, badge: unreadCount },
+  ];
+
+  const deleteSavedSearch = (searchId: string) => {
+    const next = savedSearches.filter((s) => s.id !== searchId);
+    setSavedSearches(next);
+    try {
+      localStorage.setItem("tuula_saved_searches", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   return (
-    <div>
-      {/* Tenant Banner */}
-      <section
+    <WorkspaceShell
+      variant="tenant"
+      workspaceLabel="Tenant Portal"
+      workspaceSubtitle={me?.profile.display_name}
+      navItems={navItems}
+      activeId={tab}
+      onSelect={(id) => setTab(id as TenantTab)}
+      sidebarFooter={
+        <Link href="/" className="tuula-btn-primary tuula-btn-sm" style={{ width: "100%" }}>
+          <Search size={14} /> Browse Homes
+        </Link>
+      }
+    >
+      {/* Friendly Tenant Header Banner (Distinct from Business/Admin) */}
+      <div
+        className="tuula-card"
         style={{
           position: "relative",
-          backgroundImage: "linear-gradient(120deg, rgba(15,37,68,0.92), rgba(6,182,212,0.72)), url('/images/interior-modern.jpg')",
+          overflow: "hidden",
+          padding: "26px 24px",
+          marginBottom: 22,
+          border: "none",
+          backgroundImage: "linear-gradient(115deg, rgba(16,42,86,0.92) 0%, rgba(22,119,255,0.82) 60%, rgba(0,188,235,0.72) 100%), url(/images/kampala-bedsitter.jpg)",
           backgroundSize: "cover",
           backgroundPosition: "center",
           color: "#FFFFFF",
-          padding: "32px 0",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 16,
         }}
       >
-        <div className="tuula-container" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px" }}>
-          <div>
-            <span className="tuula-badge" style={{ background: "rgba(255,255,255,0.2)", color: "#FFF", marginBottom: "8px" }}>
-              Buyer & Tenant Workspace
-            </span>
-            <h1 style={{ fontSize: "1.65rem", fontWeight: 800, marginBottom: "4px" }}>
-              Welcome back, {me?.profile.display_name}
-            </h1>
-            <p style={{ color: "rgba(255,255,255,0.88)", fontSize: "0.9rem" }}>
-              Discover verified homes, track applications & viewings, and manage your active tenancy.
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <Link href="/" className="tuula-btn tuula-btn-primary">Discover Properties</Link>
-            <Link href="/business" className="tuula-btn tuula-btn-secondary" style={{ background: "rgba(255,255,255,0.14)", color: "#FFF", borderColor: "rgba(255,255,255,0.3)" }}>
-              Business Workspace
-            </Link>
-          </div>
+        <div>
+          <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.05em", color: "#9EF0FF" }}>
+            WELCOME HOME
+          </span>
+          <h1 style={{ margin: "4px 0 6px", fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800 }}>
+            Welcome back, {me?.profile.display_name?.split(" ")[0]}!
+          </h1>
+          <p style={{ margin: 0, fontSize: 14, color: "#E6F1FF" }}>
+            Your next home is just a search away. Manage saved listings, applications, and rent easily.
+          </p>
         </div>
-      </section>
+        <Link href="/" className="tuula-btn-orange">
+          <Search size={15} /> Search Properties
+        </Link>
+      </div>
 
-      <div className="tuula-container" style={{ paddingTop: "24px", paddingBottom: "48px" }}>
-        {feedback && (
-          <div
-            className="tuula-card"
-            style={{
-              padding: "12px 16px",
-              marginBottom: "18px",
-              borderColor: feedback.type === "error" ? "var(--tuula-danger)" : "var(--tuula-verified)",
-              color: feedback.type === "error" ? "var(--tuula-danger)" : "var(--tuula-verified)",
-              fontWeight: 600,
-              fontSize: "0.9rem",
-            }}
-          >
-            {feedback.text}
-          </div>
-        )}
-
-        {/* Summary KPI Cards */}
-        <div className="tuula-grid tuula-grid-4" style={{ marginBottom: "24px" }}>
-          <div className="tuula-card" style={{ padding: "16px" }}>
-            <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>Saved Properties</div>
-            <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>{saved.length}</div>
-          </div>
-          <div className="tuula-card" style={{ padding: "16px" }}>
-            <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>Enquiries & Viewings</div>
-            <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>{enquiries.length} / {viewings.length}</div>
-          </div>
-          <div className="tuula-card" style={{ padding: "16px" }}>
-            <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>Rental Applications</div>
-            <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>{applications.length}</div>
-          </div>
-          <div className="tuula-card" style={{ padding: "16px" }}>
-            <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>Active Tenancies</div>
-            <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>{tenancies.length}</div>
-          </div>
+      {feedback && (
+        <div
+          role="status"
+          className={`tuula-badge ${feedback.type === "error" ? "tuula-badge-danger" : "tuula-badge-success"}`}
+          style={{ width: "100%", justifyContent: "flex-start", padding: "11px 14px", borderRadius: 10, marginBottom: 18, whiteSpace: "normal" }}
+        >
+          {feedback.text}
         </div>
+      )}
 
-        {/* Navigation Tabs */}
-        <div className="tuula-scroll-row" style={{ marginBottom: "20px", borderBottom: "1px solid var(--tuula-border)", paddingBottom: "10px" }}>
-          {[
-            { id: "overview", label: "Recommended & Recent", icon: Home },
-            { id: "saved", label: `Saved (${saved.length})`, icon: Bookmark },
-            { id: "enquiries", label: `Enquiries & Viewings`, icon: MessageSquare },
-            { id: "applications", label: `Applications (${applications.length})`, icon: FileCheck },
-            { id: "tenancy", label: `Tenancy, Rent & Maintenance`, icon: Wallet },
-            { id: "account", label: `Notifications (${unreadCount}) & Settings`, icon: Settings },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id as TenantTab)}
-                className={active ? "tuula-btn tuula-btn-primary" : "tuula-btn tuula-btn-secondary"}
-                style={{ fontSize: "0.85rem", padding: "8px 14px" }}
-              >
-                <Icon size={15} /> {item.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Activity Summary Tiles */}
+      <div className="tuula-grid tuula-grid-4" style={{ marginBottom: 22 }}>
+        <button type="button" onClick={() => setTab("saved")} className="tuula-card tuula-card-hover" style={{ padding: 16, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+          <Bookmark size={18} style={{ color: "var(--brand-orange)", marginBottom: 6 }} />
+          <div className="money-tabular" style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>{saved.length}</div>
+          <div className="tuula-muted" style={{ fontSize: 12.5 }}>Saved Homes</div>
+        </button>
+        <button type="button" onClick={() => setTab("enquiries")} className="tuula-card tuula-card-hover" style={{ padding: 16, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+          <Calendar size={18} style={{ color: "var(--brand-primary)", marginBottom: 6 }} />
+          <div className="money-tabular" style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>{enquiries.length} / {viewings.length}</div>
+          <div className="tuula-muted" style={{ fontSize: 12.5 }}>Enquiries / Viewings</div>
+        </button>
+        <button type="button" onClick={() => setTab("applications")} className="tuula-card tuula-card-hover" style={{ padding: 16, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+          <FileCheck size={18} style={{ color: "var(--brand-cyan)", marginBottom: 6 }} />
+          <div className="money-tabular" style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>{applications.length}</div>
+          <div className="tuula-muted" style={{ fontSize: 12.5 }}>Applications</div>
+        </button>
+        <button type="button" onClick={() => setTab("tenancy")} className="tuula-card tuula-card-hover" style={{ padding: 16, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+          <Wallet size={18} style={{ color: "var(--status-success-fg)", marginBottom: 6 }} />
+          <div className="money-tabular" style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>{tenancies.length}</div>
+          <div className="tuula-muted" style={{ fontSize: 12.5 }}>Active Tenancies</div>
+        </button>
+      </div>
 
-        {/* TAB 1: OVERVIEW & RECOMMENDED */}
-        {tab === "overview" && (
-          <div style={{ display: "grid", gap: "24px" }}>
-            <div>
-              <h2 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: "12px" }}>Recently Viewed Properties</h2>
-              {recentlyViewed.length === 0 ? (
-                <div className="tuula-card" style={{ padding: "18px" }}>
-                  <p className="tuula-muted">Properties you inspect will appear here for quick comparison.</p>
+      {/* DASHBOARD */}
+      {tab === "dashboard" && (
+        <div style={{ display: "grid", gap: 22 }}>
+          {activeTenancy && (
+            <div className="tuula-card" style={{ padding: 20, borderLeft: "4px solid var(--brand-primary)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <div>
+                  <span className="tuula-badge tuula-badge-success" style={{ marginBottom: 6 }}>My Active Home</span>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+                    {activeTenancy.property_title} &mdash; Unit {activeTenancy.unit_code}
+                  </h2>
+                  <div className="tuula-muted money-tabular" style={{ fontSize: 13, marginTop: 4 }}>
+                    Monthly Rent: {formatUGX(activeTenancy.rent_amount)} &bull; Started: {activeTenancy.start_date}
+                  </div>
                 </div>
-              ) : (
-                <div className="tuula-grid tuula-grid-3">
-                  {recentlyViewed.map((rv) => (
-                    <Link key={rv.id} href={`/listings/${rv.id}`} className="tuula-card" style={{ display: "flex", gap: "12px", padding: "12px", alignItems: "center" }}>
-                      {rv.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={mediaUrl(rv.image)} alt={rv.headline} style={{ width: "68px", height: "54px", borderRadius: "8px", objectFit: "cover" }} />
-                      ) : (
-                        <div style={{ width: "68px", height: "54px", borderRadius: "8px", background: "var(--tuula-surface-soft)" }} />
-                      )}
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{rv.headline}</div>
-                        <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>{rv.neighbourhood}, {rv.district}</div>
-                        <div style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--tuula-accent)" }}>{formatUGX(rv.rent_amount)} / {rv.rent_frequency}</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h2 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: "12px" }}>Recommended Rentals in Kampala</h2>
-              {recommended.length === 0 ? (
-                <div className="tuula-card" style={{ padding: "18px" }}><p className="tuula-muted">No published listings available yet.</p></div>
-              ) : (
-                <div className="tuula-grid tuula-grid-3">
-                  {recommended.map((item) => (
-                    <Link key={item.id} href={`/listings/${item.id}`} className="tuula-card" style={{ overflow: "hidden" }}>
-                      <div style={{ height: "150px", background: "var(--tuula-surface-soft)" }}>
-                        {item.media[0] && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={mediaUrl(item.media[0].storage_key)} alt={item.headline} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        )}
-                      </div>
-                      <div style={{ padding: "14px" }}>
-                        <div style={{ fontWeight: 700 }}>{item.headline}</div>
-                        <div className="tuula-muted" style={{ fontSize: "0.82rem" }}>{item.neighbourhood}, {item.district}</div>
-                        <div style={{ fontWeight: 800, color: "var(--tuula-accent)", marginTop: "6px" }}>{formatUGX(item.rent_amount)} / {item.rent_frequency}</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: SAVED & SAVED SEARCHES */}
-        {tab === "saved" && (
-          <div style={{ display: "grid", gap: "20px" }}>
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>Saved Properties</h2>
-              {saved.length === 0 ? (
-                <p className="tuula-muted">You have not saved any properties yet. Tap Save on any listing to track it here.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "10px" }}>
-                  {saved.map((s) => (
-                    <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px" }}>
-                      <Link href={`/listings/${s.listing}`} style={{ fontWeight: 700 }}>
-                        {s.listing_detail?.headline || `Listing ${s.listing}`}
-                      </Link>
-                      <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "6px 10px", fontSize: "0.8rem" }} onClick={() => runAction(() => apiFetch(`/me/saved-listings/${s.listing}/`, { method: "DELETE" }), "Removed from saved listings.")}>
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <Search size={16} /> Saved Searches
-              </h2>
-              {savedSearches.length === 0 ? (
-                <p className="tuula-muted">Save a search from the homepage filter bar to re-run it anytime.</p>
-              ) : (
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                  {savedSearches.map((ss) => (
-                    <Link key={ss.id} href={`/?${ss.query}`} className="tuula-btn tuula-btn-secondary">
-                      {ss.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: ENQUIRIES & VIEWINGS */}
-        {tab === "enquiries" && (
-          <div className="tuula-grid tuula-grid-2">
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>My Enquiries & Conversations</h2>
-              {enquiries.length === 0 ? (
-                <p className="tuula-muted">No enquiries sent yet.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "12px" }}>
-                  {enquiries.map((enq) => (
-                    <div key={enq.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px" }}>
-                      <div style={{ fontWeight: 700, marginBottom: "6px" }}>{enq.listing_headline} ({enq.status})</div>
-                      <div style={{ display: "grid", gap: "4px", marginBottom: "8px", fontSize: "0.85rem" }}>
-                        {enq.messages.map((m) => (
-                          <div key={m.id}><strong>{m.sender_name}:</strong> {m.body}</div>
-                        ))}
-                      </div>
-                      <div style={{ display: "flex", gap: "8px" }}>
-                        <input className="tuula-input" placeholder="Send follow-up message..." value={replyText[enq.id] || ""} onChange={(e) => setReplyText({ ...replyText, [enq.id]: e.target.value })} />
-                        <button type="button" className="tuula-btn tuula-btn-primary" onClick={() => runAction(async () => {
-                          await apiFetch(`/enquiries/${enq.id}/messages/`, { method: "POST", body: JSON.stringify({ body: replyText[enq.id] || "" }) });
-                          setReplyText({ ...replyText, [enq.id]: "" });
-                        }, "Message sent.")}>
-                          Send
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <Calendar size={16} /> Viewing Appointments
-              </h2>
-              {viewings.length === 0 ? (
-                <p className="tuula-muted">No viewing appointments scheduled.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "10px" }}>
-                  {viewings.map((v) => (
-                    <div key={v.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <div style={{ fontWeight: 700 }}>{new Date(v.proposed_at).toLocaleString()}</div>
-                        <div className="tuula-muted" style={{ fontSize: "0.82rem" }}>Status: <strong>{v.status}</strong></div>
-                      </div>
-                      {v.status === "requested" && (
-                        <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "6px 10px", fontSize: "0.8rem" }} onClick={() => runAction(() => apiFetch(`/viewings/${v.id}/`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }), "Viewing cancelled.")}>
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: APPLICATIONS */}
-        {tab === "applications" && (
-          <div style={{ display: "grid", gap: "18px" }}>
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>My Rental Applications</h2>
-              {applications.length === 0 ? (
-                <p className="tuula-muted">You have not submitted any rental applications yet.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "10px" }}>
-                  {applications.map((app) => (
-                    <div key={app.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                      <div>
-                        <div style={{ fontWeight: 700 }}>Move-in: {app.preferred_move_in} • Occupants: {app.occupants_count}</div>
-                        <div className="tuula-muted" style={{ fontSize: "0.82rem" }}>Status: <strong>{app.status}</strong> • Uploaded documents: {app.documents.length}</div>
-                      </div>
-                      {app.status === "submitted" && (
-                        <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "6px 10px", fontSize: "0.8rem" }} onClick={() => runAction(() => apiFetch(`/applications/${app.id}/decide/`, { method: "POST", body: JSON.stringify({ decision: "withdrawn" }) }), "Application withdrawn.")}>
-                          Withdraw
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {applications.length > 0 && (
-              <div className="tuula-card" style={{ padding: "20px" }}>
-                <h3 style={{ fontWeight: 700, marginBottom: "10px" }}>Upload Supporting Document</h3>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <select className="tuula-select" style={{ flex: "1 1 180px", minWidth: 0 }} value={docAppId} onChange={(e) => setDocAppId(e.target.value)}>
-                    {applications.map((a) => (
-                      <option key={a.id} value={a.id}>Application ({a.preferred_move_in})</option>
-                    ))}
-                  </select>
-                  <select className="tuula-select" style={{ flex: "1 1 150px", minWidth: 0 }} value={docType} onChange={(e) => setDocType(e.target.value)}>
-                    <option value="national_id">National ID</option>
-                    <option value="employment_letter">Employment Letter</option>
-                    <option value="reference">Reference Letter</option>
-                  </select>
-                  <input className="tuula-input" style={{ flex: "1 1 200px", minWidth: 0 }} type="file" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
-                  <button
-                    type="button"
-                    className="tuula-btn tuula-btn-primary"
-                    disabled={!docFile || !docAppId}
-                    onClick={() => runAction(async () => {
-                      if (!docFile) return;
-                      const fd = new FormData();
-                      fd.append("document_type", docType);
-                      fd.append("file", docFile);
-                      await apiFetch(`/applications/${docAppId}/documents/`, { method: "POST", body: fd });
-                      setDocFile(null);
-                    }, "Document uploaded securely.")}
-                  >
-                    Upload Document
+                <div style={{ textAlign: "right" }}>
+                  <div className="tuula-muted" style={{ fontSize: 11.5 }}>Current Balance</div>
+                  <div className="money-tabular" style={{ fontSize: 20, fontWeight: 800, color: (activeBalance?.outstanding_balance || 0) > 0 ? "var(--brand-orange)" : "var(--status-success-fg)" }}>
+                    {formatUGX(activeBalance?.outstanding_balance ?? activeTenancy.rent_amount)}
+                  </div>
+                  <button type="button" onClick={() => setTab("tenancy")} className="tuula-btn-primary tuula-btn-sm" style={{ marginTop: 8 }}>
+                    View Rent &amp; Agreements
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Recommended for You</h2>
+              <Link href="/" style={{ fontSize: 13, color: "var(--brand-primary)", fontWeight: 700, textDecoration: "none" }}>
+                View all listings &rarr;
+              </Link>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(265px, 100%), 1fr))", gap: 18 }}>
+              {recommended.slice(0, 3).map((item) => (
+                <PropertyCard key={item.id} listing={item} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SAVED PROPERTIES */}
+      {tab === "saved" && (
+        <div>
+          <h2 style={{ margin: "0 0 14px", fontSize: 18, fontWeight: 800 }}>Saved Properties ({saved.length})</h2>
+          {saved.length === 0 ? (
+            <div className="tuula-card" style={{ padding: 36, textAlign: "center" }}>
+              <p className="tuula-muted">You haven&apos;t saved any properties yet.</p>
+              <Link href="/" className="tuula-btn-primary">Discover Homes</Link>
+            </div>
+          ) : (
+            <div className="tuula-grid tuula-grid-3">
+              {saved.map((item) => (
+                <div key={item.id} className="tuula-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div className="money-tabular" style={{ fontWeight: 800, color: "var(--brand-primary)" }}>
+                    {item.listing_detail ? formatUGX(item.listing_detail.rent_amount) : ""}
+                  </div>
+                  <div style={{ fontWeight: 700 }}>{item.listing_detail?.headline || item.listing}</div>
+                  <div className="tuula-muted" style={{ fontSize: 12.5 }}>
+                    {item.listing_detail?.neighbourhood}, {item.listing_detail?.district}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 8 }}>
+                    <Link href={`/listings/${item.listing}`} className="tuula-btn-primary tuula-btn-sm" style={{ flex: 1 }}>View</Link>
+                    <button type="button" onClick={() => runAction(() => apiFetch(`/me/saved-listings/${item.listing}/`, { method: "DELETE" }), "Removed from saved.")} className="tuula-btn-secondary tuula-btn-sm" aria-label="Remove">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SEARCHES & RECENTLY VIEWED */}
+      {tab === "recent" && (
+        <div className="tuula-grid tuula-grid-2">
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Saved Searches ({savedSearches.length})</h2>
+            {savedSearches.length === 0 ? (
+              <p className="tuula-muted" style={{ fontSize: 13.5 }}>Use &ldquo;Save Search&rdquo; on the marketplace to keep filters handy here.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 8 }}>
+                {savedSearches.map((s) => (
+                  <div key={s.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontWeight: 600, fontSize: 13.5 }}>{s.label}</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <Link href={`/?${s.query}`} className="tuula-btn-primary tuula-btn-sm">Run</Link>
+                      <button type="button" onClick={() => deleteSavedSearch(s.id)} className="tuula-btn-ghost tuula-btn-sm" aria-label="Delete search"><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
-        )}
 
-        {/* TAB 5: TENANCY, RENT & MAINTENANCE */}
-        {tab === "tenancy" && (
-          <div style={{ display: "grid", gap: "18px" }}>
-            {tenancies.length === 0 ? (
-              <div className="tuula-card" style={{ padding: "20px" }}><p className="tuula-muted">No active tenancy records.</p></div>
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Recently Viewed ({recentlyViewed.length})</h2>
+            {recentlyViewed.length === 0 ? (
+              <p className="tuula-muted" style={{ fontSize: 13.5 }}>Homes you open will appear here for quick comparison.</p>
             ) : (
-              tenancies.map((t) => {
-                const bal = balances[t.id];
-                return (
-                  <div key={t.id} className="tuula-card" style={{ padding: "20px", display: "grid", gap: "12px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-                      <div>
-                        <h3 style={{ fontWeight: 800 }}>{t.property_title} — Unit {t.unit_code}</h3>
-                        <div className="tuula-muted" style={{ fontSize: "0.85rem" }}>
-                          Rent: {formatUGX(t.rent_amount)} • Start: {t.start_date} • Status: <strong>{t.status}</strong>
+              <div style={{ display: "grid", gap: 10 }}>
+                {recentlyViewed.map((rv) => (
+                  <Link key={rv.id} href={`/listings/${rv.id}`} style={{ textDecoration: "none", color: "inherit", display: "flex", gap: 10, alignItems: "center", padding: 8, borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+                    {rv.image ? (
+                      <img src={mediaUrl(rv.image)} alt={rv.headline} style={{ width: 68, height: 48, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
+                    ) : (
+                      <div style={{ width: 68, height: 48, borderRadius: 8, background: "var(--bg-surface-muted)", flexShrink: 0 }} />
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rv.headline}</div>
+                      <div className="tuula-muted money-tabular" style={{ fontSize: 12 }}>{formatUGX(rv.rent_amount)} &bull; {rv.neighbourhood}</div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ENQUIRIES & VIEWINGS */}
+      {tab === "enquiries" && (
+        <div className="tuula-grid tuula-grid-2">
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Enquiries &amp; Messages ({enquiries.length})</h2>
+            {enquiries.length === 0 ? (
+              <p className="tuula-muted">No enquiries yet.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 12 }}>
+                {enquiries.map((enq) => (
+                  <div key={enq.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 12, padding: 14, display: "grid", gap: 8 }}>
+                    <strong>{enq.listing_headline}</strong>
+                    {enq.messages.map((m) => (
+                      <div key={m.id} style={{ fontSize: 12.5, padding: "8px 10px", borderRadius: 8, background: "var(--bg-surface-muted)" }}>
+                        <strong>{m.sender_name}:</strong> {m.body}
+                      </div>
+                    ))}
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input className="tuula-input" placeholder="Reply..." value={replyText[enq.id] || ""} onChange={(e) => setReplyText({ ...replyText, [enq.id]: e.target.value })} />
+                      <button type="button" className="tuula-btn-primary tuula-btn-sm" onClick={() => runAction(async () => { await apiFetch(`/enquiries/${enq.id}/messages/`, { method: "POST", body: JSON.stringify({ body: replyText[enq.id] || "" }) }); setReplyText({ ...replyText, [enq.id]: "" }); }, "Message sent.")}>Send</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Viewing Appointments ({viewings.length})</h2>
+            {viewings.length === 0 ? (
+              <p className="tuula-muted">No viewing appointments yet.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 10 }}>
+                {viewings.map((v) => (
+                  <div key={v.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 10, padding: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontWeight: 600, fontSize: 13.5 }}>{new Date(v.proposed_at).toLocaleString()}</span>
+                    <span className="tuula-badge tuula-badge-info">{v.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* APPLICATIONS */}
+      {tab === "applications" && (
+        <div className="tuula-grid tuula-grid-2">
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Your Applications ({applications.length})</h2>
+            {applications.length === 0 ? (
+              <p className="tuula-muted">No applications submitted yet.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 10 }}>
+                {applications.map((a) => (
+                  <div key={a.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 12, padding: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <strong>Move-in: {a.preferred_move_in}</strong>
+                      <span className={`tuula-badge ${a.status === "approved" ? "tuula-badge-success" : a.status === "rejected" ? "tuula-badge-danger" : "tuula-badge-warning"}`}>{a.status}</span>
+                    </div>
+                    <div className="tuula-muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                      {a.occupants_count} occupant(s) &bull; {a.documents?.length || 0} document(s) attached
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {applications.length > 0 && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!docAppId || !docFile) return;
+                const fd = new FormData();
+                fd.append("document_type", docType);
+                fd.append("file", docFile);
+                runAction(() => apiFetch(`/applications/${docAppId}/documents/`, { method: "POST", body: fd }), "Private document uploaded.");
+              }}
+              className="tuula-card"
+              style={{ padding: 20, display: "grid", gap: 12, alignSelf: "start" }}
+            >
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Upload Application Document</h2>
+              <p className="tuula-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                Stored privately outside public buckets — visible only to you and the authorised landlord/manager.
+              </p>
+              <select className="tuula-select" value={docAppId} onChange={(e) => setDocAppId(e.target.value)}>
+                {applications.map((a) => <option key={a.id} value={a.id}>Application ({a.preferred_move_in})</option>)}
+              </select>
+              <select className="tuula-select" value={docType} onChange={(e) => setDocType(e.target.value)}>
+                <option value="national_id">National ID / Passport</option>
+                <option value="proof_of_income">Proof of Income</option>
+                <option value="reference_letter">Reference Letter</option>
+              </select>
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg" required onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+              <button type="submit" className="tuula-btn-primary">Upload Document</button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* MY HOME & RENT */}
+      {tab === "tenancy" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          {tenancies.length === 0 ? (
+            <div className="tuula-card" style={{ padding: 36, textAlign: "center" }}>
+              <p className="tuula-muted">No active tenancies linked to your account yet.</p>
+            </div>
+          ) : (
+            tenancies.map((t) => {
+              const bal = balances[t.id];
+              const pct = bal && bal.total_charged > 0 ? Math.min(100, Math.round((bal.net_paid / bal.total_charged) * 100)) : 0;
+              return (
+                <div key={t.id} className="tuula-card" style={{ padding: 22, display: "grid", gap: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>{t.property_title} &mdash; Unit {t.unit_code}</h2>
+                      <div className="tuula-muted money-tabular" style={{ fontSize: 13, marginTop: 3 }}>
+                        Rent: {formatUGX(t.rent_amount)} &bull; Deposit: {formatUGX(t.deposit_amount)} &bull; Start: {t.start_date}
+                      </div>
+                    </div>
+                    <span className="tuula-badge tuula-badge-success">{t.status}</span>
+                  </div>
+
+                  {bal && (
+                    <div style={{ padding: 16, borderRadius: 12, background: "var(--bg-surface-muted)", display: "grid", gap: 10 }}>
+                      <div className="tuula-grid tuula-grid-3">
+                        <div>
+                          <div style={{ fontSize: 11.5, color: "var(--text-secondary)", fontWeight: 600 }}>Charged</div>
+                          <div className="money-tabular" style={{ fontSize: 18, fontWeight: 800 }}>{formatUGX(bal.total_charged)}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 11.5, color: "var(--text-secondary)", fontWeight: 600 }}>Net Paid</div>
+                          <div className="money-tabular" style={{ fontSize: 18, fontWeight: 800, color: "var(--status-success-fg)" }}>{formatUGX(bal.net_paid)}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 11.5, color: "var(--text-secondary)", fontWeight: 600 }}>Balance</div>
+                          <div className="money-tabular" style={{ fontSize: 18, fontWeight: 800, color: bal.outstanding_balance > 0 ? "var(--brand-orange)" : "var(--status-success-fg)" }}>
+                            {formatUGX(bal.outstanding_balance)}
+                          </div>
                         </div>
                       </div>
-                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                        {t.agreements.map((ag) => (
-                          <a key={ag.id} href={`/api/proxy/tenancies/${t.id}/agreements/${ag.id}/download/`} className="tuula-btn tuula-btn-secondary" style={{ fontSize: "0.8rem", padding: "6px 12px" }}>
-                            Download Agreement v{ag.version}
-                          </a>
-                        ))}
+                      <div style={{ height: 7, borderRadius: 9999, background: "var(--border-subtle)", overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: `${pct}%`, background: "var(--status-success-fg)" }} />
                       </div>
                     </div>
-                    {bal && (
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", background: "var(--tuula-surface-soft)", padding: "12px", borderRadius: "10px" }}>
-                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Charged</span><div style={{ fontWeight: 700 }}>{formatUGX(bal.total_charged)}</div></div>
-                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Net Paid</span><div style={{ fontWeight: 700, color: "var(--tuula-verified)" }}>{formatUGX(bal.net_paid)}</div></div>
-                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Balance</span><div style={{ fontWeight: 700 }}>{formatUGX(bal.outstanding_balance)}</div></div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
+                  )}
 
-            {tenancies.length > 0 && (
-              <div className="tuula-card" style={{ padding: "20px" }}>
-                <h3 style={{ fontWeight: 700, marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Wrench size={16} /> Submit Maintenance Request
-                </h3>
-                <div style={{ display: "grid", gap: "10px" }}>
-                  <div className="tuula-form-row-3">
-                    <select className="tuula-select" value={maintForm.tenancy_id} onChange={(e) => setMaintForm({ ...maintForm, tenancy_id: e.target.value })}>
-                      {tenancies.map((t) => (
-                        <option key={t.id} value={t.id}>{t.property_title} ({t.unit_code})</option>
+                  {t.agreements && t.agreements.length > 0 && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>Agreements:</span>
+                      {t.agreements.map((ag) => (
+                        <a key={ag.id} href={`/api/proxy/tenancies/${t.id}/agreements/${ag.id}/download/`} className="tuula-btn-secondary tuula-btn-sm">
+                          Download Agreement v{ag.version}
+                        </a>
                       ))}
-                    </select>
-                    <select className="tuula-select" value={maintForm.category} onChange={(e) => setMaintForm({ ...maintForm, category: e.target.value })}>
-                      <option value="plumbing">Plumbing</option>
-                      <option value="electrical">Electrical</option>
-                      <option value="structural">Structural</option>
-                      <option value="security">Security</option>
-                      <option value="other">Other</option>
-                    </select>
-                    <select className="tuula-select" value={maintForm.urgency} onChange={(e) => setMaintForm({ ...maintForm, urgency: e.target.value })}>
-                      <option value="normal">Normal</option>
-                      <option value="urgent">Urgent</option>
-                      <option value="emergency">Emergency</option>
-                    </select>
-                  </div>
-                  <input className="tuula-input" placeholder="Issue summary (e.g. Leaking kitchen tap)" value={maintForm.title} onChange={(e) => setMaintForm({ ...maintForm, title: e.target.value })} />
-                  <textarea className="tuula-textarea" rows={2} placeholder="Describe the issue..." value={maintForm.description} onChange={(e) => setMaintForm({ ...maintForm, description: e.target.value })} />
-                  <button type="button" className="tuula-btn tuula-btn-primary" style={{ justifySelf: "start" }} onClick={() => runAction(async () => {
-                    await apiFetch(`/tenancies/${maintForm.tenancy_id}/maintenance/`, {
-                      method: "POST",
-                      body: JSON.stringify({ title: maintForm.title, category: maintForm.category, urgency: maintForm.urgency, description: maintForm.description }),
-                    });
-                    setMaintForm((p) => ({ ...p, title: "", description: "" }));
-                  }, "Maintenance request submitted.")}>
-                    Submit Request
-                  </button>
+                    </div>
+                  )}
                 </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
-                {maintenance.length > 0 && (
-                  <div style={{ marginTop: "16px", display: "grid", gap: "8px" }}>
-                    {maintenance.map((m) => (
-                      <div key={m.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "10px", fontSize: "0.86rem", display: "flex", justifyContent: "space-between" }}>
-                        <span><strong>{m.title}</strong> ({m.category})</span>
-                        <span>{m.status}</span>
-                      </div>
-                    ))}
+      {/* MAINTENANCE */}
+      {tab === "maintenance" && (
+        <div className="tuula-grid tuula-grid-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!maintForm.tenancy_id) return;
+              runAction(
+                async () => {
+                  await apiFetch(`/tenancies/${maintForm.tenancy_id}/maintenance/`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                      title: maintForm.title,
+                      category: maintForm.category,
+                      urgency: maintForm.urgency,
+                      description: maintForm.description,
+                    }),
+                  });
+                  setMaintForm({ ...maintForm, title: "", description: "" });
+                },
+                "Maintenance request submitted."
+              );
+            }}
+            className="tuula-card"
+            style={{ padding: 20, display: "grid", gap: 12, alignSelf: "start" }}
+          >
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+              <Wrench size={16} /> Submit Maintenance Request
+            </h2>
+            <select className="tuula-select" required value={maintForm.tenancy_id} onChange={(e) => setMaintForm({ ...maintForm, tenancy_id: e.target.value })}>
+              {tenancies.length === 0 && <option value="">No active tenancy</option>}
+              {tenancies.map((t) => <option key={t.id} value={t.id}>{t.property_title} ({t.unit_code})</option>)}
+            </select>
+            <div className="tuula-form-row-2">
+              <select className="tuula-select" value={maintForm.category} onChange={(e) => setMaintForm({ ...maintForm, category: e.target.value })}>
+                <option value="plumbing">Plumbing</option>
+                <option value="electrical">Electrical / Yaka</option>
+                <option value="security">Security / Locks</option>
+                <option value="structural">Roof / Walls</option>
+                <option value="other">Other</option>
+              </select>
+              <select className="tuula-select" value={maintForm.urgency} onChange={(e) => setMaintForm({ ...maintForm, urgency: e.target.value })}>
+                <option value="normal">Normal</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <input className="tuula-input" required placeholder="Issue summary (e.g. Leaking kitchen tap)" value={maintForm.title} onChange={(e) => setMaintForm({ ...maintForm, title: e.target.value })} />
+            <textarea className="tuula-textarea" placeholder="Describe the issue..." value={maintForm.description} onChange={(e) => setMaintForm({ ...maintForm, description: e.target.value })} />
+            <button type="submit" disabled={tenancies.length === 0} className="tuula-btn-orange">Submit Request</button>
+          </form>
+
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Your Requests ({maintenance.length})</h2>
+            {maintenance.length === 0 ? (
+              <p className="tuula-muted">No maintenance requests yet.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 10 }}>
+                {maintenance.map((m) => (
+                  <div key={m.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 10, padding: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{m.title}</div>
+                      <div className="tuula-muted" style={{ fontSize: 12, textTransform: "capitalize" }}>{m.category} &bull; {m.urgency}</div>
+                    </div>
+                    <span className="tuula-badge tuula-badge-info">{m.status}</span>
                   </div>
-                )}
+                ))}
               </div>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* TAB 6: NOTIFICATIONS & ACCOUNT */}
-        {tab === "account" && (
-          <div className="tuula-grid tuula-grid-2">
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <Bell size={16} /> Notifications
-              </h2>
-              {notifications.length === 0 ? (
-                <p className="tuula-muted">No notifications yet.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "8px" }}>
-                  {notifications.map((n) => (
-                    <div key={n.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "10px", background: n.read_at ? "transparent" : "rgba(29,99,237,0.06)" }}>
-                      <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>{n.title}</div>
-                      <div className="tuula-muted" style={{ fontSize: "0.84rem", marginBottom: "6px" }}>{n.body}</div>
-                      {!n.read_at && (
-                        <button type="button" className="tuula-btn tuula-btn-secondary" style={{ padding: "4px 10px", fontSize: "0.75rem" }} onClick={() => runAction(() => apiFetch(`/notifications/${n.id}/read/`, { method: "POST" }), "Marked as read.")}>
-                          Mark Read
-                        </button>
-                      )}
+      {/* NOTIFICATIONS & ACCOUNT */}
+      {tab === "account" && (
+        <div className="tuula-grid tuula-grid-2">
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+              <Bell size={16} /> Notifications ({notifications.length})
+            </h2>
+            {notifications.length === 0 ? (
+              <p className="tuula-muted">You&apos;re all caught up.</p>
+            ) : (
+              <div style={{ display: "grid", gap: 8 }}>
+                {notifications.map((n) => (
+                  <div key={n.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 10, padding: 12, display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>{n.title}</div>
+                      <div className="tuula-muted" style={{ fontSize: 12.5 }}>{n.body}</div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    {!n.read_at && (
+                      <button type="button" onClick={() => runAction(() => apiFetch(`/notifications/${n.id}/read/`, { method: "POST" }), "Marked as read.")} className="tuula-btn-secondary tuula-btn-sm">Mark read</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-            <div className="tuula-card" style={{ padding: "20px" }}>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>Account & Active Sessions</h2>
-              <p style={{ fontSize: "0.9rem", marginBottom: "10px" }}><strong>Signed in as:</strong> {me?.profile.display_name}</p>
-              {sessions.length === 0 ? (
-                <p className="tuula-muted">No active sessions listed.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "8px" }}>
-                  {sessions.map((s) => (
-                    <div key={s.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                      <div style={{ fontSize: "0.8rem" }}>{s.user_agent || "Browser session"}</div>
-                      <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "4px 10px", fontSize: "0.75rem" }} onClick={() => runAction(() => apiFetch(`/auth/sessions/${s.id}/revoke/`, { method: "POST" }), "Session revoked.")}>
-                        Revoke
-                      </button>
-                    </div>
-                  ))}
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Account &amp; Active Sessions</h2>
+            <p className="tuula-muted" style={{ fontSize: 13, marginTop: 0 }}>
+              Signed in as <strong>{me?.profile.display_name}</strong> ({me?.profile.email || me?.profile.phone_number}).
+            </p>
+            <div style={{ display: "grid", gap: 8 }}>
+              {sessions.map((s) => (
+                <div key={s.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 10, padding: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+                  <span>Session started {new Date(s.created_at).toLocaleString()}</span>
+                  <button type="button" onClick={() => runAction(() => apiFetch(`/auth/sessions/${s.id}/revoke/`, { method: "POST" }), "Session revoked.")} className="tuula-btn-danger tuula-btn-sm">
+                    Revoke
+                  </button>
                 </div>
-              )}
+              ))}
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </WorkspaceShell>
   );
 }

@@ -7,11 +7,14 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  LayoutDashboard,
   ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, unwrapList } from "@/lib/api";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { MiniAreaChart } from "@/components/MiniAreaChart";
 
 interface AdminOverview {
   users_count: number;
@@ -44,9 +47,11 @@ interface AdminUserItem {
 
 interface ModerationReport {
   id: string;
+  reference_code?: string;
   listing: string;
   reason_code: string;
-  description: string;
+  details?: string;
+  description?: string;
   status: string;
   moderation_case?: {
     id: string;
@@ -62,6 +67,7 @@ export default function AdminWorkspacePage() {
   const [forbidden, setForbidden] = useState(false);
   const [tab, setTab] = useState<AdminTab>("overview");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [userSearch, setUserSearch] = useState("");
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUserItem[]>([]);
@@ -85,11 +91,11 @@ export default function AdminWorkspacePage() {
       setForbidden(false);
 
       const [uRes, rRes] = await Promise.allSettled([
-        apiFetch<AdminUserItem[]>("/admin/users/"),
-        apiFetch<{ results: ModerationReport[] }>("/admin/reports/"),
+        apiFetch<AdminUserItem[] | { results?: AdminUserItem[] }>("/admin/users/"),
+        apiFetch<ModerationReport[] | { results?: ModerationReport[] }>("/admin/reports/"),
       ]);
-      if (uRes.status === "fulfilled") setUsers(Array.isArray(uRes.value) ? uRes.value : []);
-      if (rRes.status === "fulfilled") setReports(rRes.value.results || []);
+      if (uRes.status === "fulfilled") setUsers(unwrapList(uRes.value));
+      if (rRes.status === "fulfilled") setReports(unwrapList(rRes.value));
     } catch {
       setForbidden(true);
     } finally {
@@ -112,11 +118,12 @@ export default function AdminWorkspacePage() {
     }
   }
 
-  if (loading) {
+  if (loading && !overview) {
     return (
       <div className="tuula-container" style={{ padding: "40px 16px" }}>
-        <div className="tuula-card" style={{ padding: "24px" }}>
-          <div className="tuula-skeleton" style={{ height: "28px", width: "45%" }} />
+        <div className="skeleton" style={{ height: 110, marginBottom: 18 }} />
+        <div className="tuula-grid tuula-grid-4">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ height: 96 }} />)}
         </div>
       </div>
     );
@@ -124,268 +131,386 @@ export default function AdminWorkspacePage() {
 
   if (forbidden) {
     return (
-      <div className="tuula-container" style={{ padding: "64px 16px", maxWidth: "600px" }}>
-        <div className="tuula-card" style={{ padding: "32px", textAlign: "center" }}>
-          <ShieldAlert size={38} style={{ color: "var(--tuula-danger)", margin: "0 auto 12px" }} />
-          <h1 style={{ fontSize: "1.45rem", fontWeight: 800, marginBottom: "8px" }}>Central Administration Restricted</h1>
-          <p className="tuula-muted" style={{ marginBottom: "20px" }}>
-            Platform administration, user suspension, verification, and moderation tools are restricted to authorised Tuula administrators and Trust & Safety moderators.
+      <div className="tuula-container" style={{ padding: "72px 16px", maxWidth: 560 }}>
+        <div className="tuula-card" style={{ padding: 36, textAlign: "center" }}>
+          <ShieldAlert size={42} style={{ color: "var(--status-danger-fg)", margin: "0 auto 12px" }} />
+          <h1 style={{ fontSize: 23, fontWeight: 800, margin: "0 0 8px" }}>Central Administration Restricted</h1>
+          <p className="tuula-muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "0 0 22px" }}>
+            Platform governance, verification issuance, account suspension, and moderation queues are restricted to authorised Tuula administrators and Trust &amp; Safety moderators.
           </p>
-          <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/login" className="tuula-btn tuula-btn-primary">Sign in as Administrator</Link>
-            <Link href="/" className="tuula-btn tuula-btn-secondary">Return to Marketplace</Link>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <Link href="/login" className="tuula-btn-primary">Sign in as Administrator</Link>
+            <Link href="/" className="tuula-btn-secondary">Return to Marketplace</Link>
           </div>
         </div>
       </div>
     );
   }
 
+  const navItems = [
+    { id: "overview", label: "Platform Overview", icon: LayoutDashboard },
+    { id: "users", label: "Users & Accounts", icon: Users, badge: users.length },
+    { id: "verification", label: "Verification Queue", icon: ShieldCheck, badge: overview?.pending_verification_count || 0 },
+    { id: "moderation", label: "Reports & Moderation", icon: AlertTriangle, badge: overview?.open_reports_count || reports.length },
+    { id: "audit", label: "Audit Logs", icon: Activity },
+  ];
+
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.display_name.toLowerCase().includes(q) ||
+      (u.email || "").toLowerCase().includes(q) ||
+      (u.phone_number || "").toLowerCase().includes(q)
+    );
+  });
+
+  const platformChart = [
+    { label: "Users", value: overview?.users_count || 0 },
+    { label: "Businesses", value: overview?.business_accounts_count || 0, color: "var(--brand-cyan)" },
+    { label: "Properties", value: overview?.properties_count || 0, color: "var(--brand-orange)" },
+    { label: "Listings", value: overview?.published_listings_count || 0, color: "var(--status-success-fg)" },
+    { label: "Tenancies", value: overview?.active_tenancies_count || 0, color: "var(--brand-primary)" },
+  ];
+
   return (
-    <div>
-      <section style={{ background: "var(--tuula-navy)", color: "#FFF", padding: "28px 0" }}>
-        <div className="tuula-container" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "14px" }}>
-          <div>
-            <span className="tuula-badge" style={{ background: "rgba(220,38,38,0.22)", color: "#FECACA", marginBottom: "6px" }}>
-              Central Platform Administration
-            </span>
-            <h1 style={{ fontSize: "1.6rem", fontWeight: 800 }}>Tuula Operations, Trust & Governance</h1>
-          </div>
-          <Link href="/" className="tuula-btn tuula-btn-secondary" style={{ background: "rgba(255,255,255,0.12)", color: "#FFF", borderColor: "rgba(255,255,255,0.28)" }}>
-            View Public Marketplace
-          </Link>
+    <WorkspaceShell
+      variant="admin"
+      workspaceLabel="Central Administration"
+      workspaceSubtitle="Operations, Trust & Governance"
+      navItems={navItems}
+      activeId={tab}
+      onSelect={(id) => setTab(id as AdminTab)}
+      sidebarFooter={
+        <Link href="/" style={{ display: "block", textAlign: "center", fontSize: 12.5, color: "rgba(244,247,252,0.75)", textDecoration: "none", padding: "6px 0" }}>
+          View Public Marketplace &rarr;
+        </Link>
+      }
+    >
+      {/* Command-Centre Header */}
+      <div
+        className="tuula-card"
+        style={{
+          padding: "22px 24px",
+          marginBottom: 22,
+          background: "linear-gradient(115deg, #0B1220 0%, #102A56 100%)",
+          borderColor: "#293750",
+          color: "#F4F7FC",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div>
+          <span className="tuula-badge" style={{ background: "rgba(255,138,36,0.2)", color: "#FFAA5E", border: "1px solid rgba(255,138,36,0.35)", marginBottom: 6 }}>
+            PLATFORM GOVERNANCE
+          </span>
+          <h1 style={{ margin: 0, fontSize: "clamp(20px, 2.6vw, 26px)", fontWeight: 800 }}>
+            Tuula Operations, Trust &amp; Moderation
+          </h1>
         </div>
-      </section>
+        <button type="button" onClick={loadAll} className="tuula-btn-secondary tuula-btn-sm">
+          Refresh Metrics
+        </button>
+      </div>
 
-      <div className="tuula-container" style={{ paddingTop: "24px", paddingBottom: "48px" }}>
-        {feedback && (
-          <div
-            className="tuula-card"
-            style={{
-              padding: "12px 16px",
-              marginBottom: "18px",
-              borderColor: feedback.type === "error" ? "var(--tuula-danger)" : "var(--tuula-verified)",
-              color: feedback.type === "error" ? "var(--tuula-danger)" : "var(--tuula-verified)",
-              fontWeight: 600,
-            }}
-          >
-            {feedback.text}
+      {feedback && (
+        <div
+          role="status"
+          className={`tuula-badge ${feedback.type === "error" ? "tuula-badge-danger" : "tuula-badge-success"}`}
+          style={{ width: "100%", justifyContent: "flex-start", padding: "11px 14px", borderRadius: 10, marginBottom: 18, whiteSpace: "normal" }}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Executive KPI Cards */}
+      {overview && (
+        <div className="tuula-grid tuula-grid-4" style={{ marginBottom: 22 }}>
+          <div className="tuula-card" style={{ padding: 18 }}>
+            <Users size={18} style={{ color: "var(--brand-primary)", marginBottom: 6 }} />
+            <div className="money-tabular" style={{ fontSize: 26, fontWeight: 800 }}>
+              {overview.users_count} <span style={{ fontSize: 15, color: "var(--status-danger-fg)" }}>/ {overview.suspended_accounts_count}</span>
+            </div>
+            <div className="tuula-muted" style={{ fontSize: 12 }}>Users / Suspended</div>
           </div>
-        )}
-
-        {/* Platform KPIs */}
-        {overview && (
-          <div className="tuula-grid tuula-grid-4" style={{ marginBottom: "24px" }}>
-            <div className="tuula-card" style={{ padding: "16px" }}>
-              <div className="tuula-muted" style={{ fontSize: "0.78rem" }}>Registered Users / Suspended</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>
-                {overview.users_count} / <span style={{ color: "var(--tuula-danger)" }}>{overview.suspended_accounts_count}</span>
-              </div>
+          <div className="tuula-card" style={{ padding: 18 }}>
+            <Building2 size={18} style={{ color: "var(--brand-cyan)", marginBottom: 6 }} />
+            <div className="money-tabular" style={{ fontSize: 26, fontWeight: 800 }}>
+              {overview.business_accounts_count} <span style={{ fontSize: 15, color: "var(--text-secondary)" }}>/ {overview.business_users_count}</span>
             </div>
-            <div className="tuula-card" style={{ padding: "16px" }}>
-              <div className="tuula-muted" style={{ fontSize: "0.78rem" }}>Business Accounts / Users</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>
-                {overview.business_accounts_count} / {overview.business_users_count}
-              </div>
-            </div>
-            <div className="tuula-card" style={{ padding: "16px" }}>
-              <div className="tuula-muted" style={{ fontSize: "0.78rem" }}>Properties / Published Listings</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px" }}>
-                {overview.properties_count} / {overview.published_listings_count}
-              </div>
-            </div>
-            <div className="tuula-card" style={{ padding: "16px" }}>
-              <div className="tuula-muted" style={{ fontSize: "0.78rem" }}>Open Reports / Pending Checks</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 800, marginTop: "4px", color: overview.open_reports_count > 0 ? "var(--tuula-warning)" : "var(--tuula-ink)" }}>
-                {overview.open_reports_count} / {overview.pending_verification_count}
-              </div>
-            </div>
+            <div className="tuula-muted" style={{ fontSize: 12 }}>Businesses / Business Users</div>
           </div>
-        )}
+          <div className="tuula-card" style={{ padding: 18 }}>
+            <ShieldCheck size={18} style={{ color: "var(--status-success-fg)", marginBottom: 6 }} />
+            <div className="money-tabular" style={{ fontSize: 26, fontWeight: 800 }}>
+              {overview.properties_count} <span style={{ fontSize: 15, color: "var(--text-secondary)" }}>/ {overview.published_listings_count}</span>
+            </div>
+            <div className="tuula-muted" style={{ fontSize: 12 }}>Properties / Published Listings</div>
+          </div>
+          <div className="tuula-card" style={{ padding: 18 }}>
+            <AlertTriangle size={18} style={{ color: "var(--brand-orange)", marginBottom: 6 }} />
+            <div className="money-tabular" style={{ fontSize: 26, fontWeight: 800, color: overview.open_reports_count > 0 ? "var(--brand-orange)" : "var(--text-primary)" }}>
+              {overview.open_reports_count} <span style={{ fontSize: 15, color: "var(--text-secondary)" }}>/ {overview.pending_verification_count}</span>
+            </div>
+            <div className="tuula-muted" style={{ fontSize: 12 }}>Open Reports / Pending Checks</div>
+          </div>
+        </div>
+      )}
 
-        {/* Admin Tabs */}
-        <div className="tuula-scroll-row" style={{ marginBottom: "20px", borderBottom: "1px solid var(--tuula-border)", paddingBottom: "10px" }}>
-          {[
-            { id: "overview", label: "Platform Overview", icon: Building2 },
-            { id: "users", label: `Users & Accounts (${users.length})`, icon: Users },
-            { id: "verification", label: "Record Verification", icon: ShieldCheck },
-            { id: "moderation", label: `Reports & Moderation (${reports.length})`, icon: AlertTriangle },
-            { id: "audit", label: "Audit Logs", icon: Activity },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id as AdminTab)}
-                className={active ? "tuula-btn tuula-btn-primary" : "tuula-btn tuula-btn-secondary"}
-                style={{ fontSize: "0.85rem", padding: "8px 14px" }}
-              >
-                <Icon size={15} /> {item.label}
+      {/* OVERVIEW */}
+      {tab === "overview" && overview && (
+        <div style={{ display: "grid", gap: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 20 }} className="tuula-admin-grid">
+            <style>{`@media (max-width: 900px) { .tuula-admin-grid { grid-template-columns: 1fr !important; } }`}</style>
+            <MiniAreaChart
+              title="Platform Footprint Snapshot"
+              subtitle={`Active tenancies: ${overview.active_tenancies_count} · Registered organisations: ${overview.organisations_count}`}
+              data={platformChart}
+              accentColor="var(--brand-cyan)"
+            />
+            <div className="tuula-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 700 }}>Quick Governance Actions</h3>
+              <button type="button" onClick={() => setTab("users")} className="tuula-btn-primary tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                <Users size={15} /> Manage User Accounts
               </button>
-            );
-          })}
+              <button type="button" onClick={() => setTab("moderation")} className="tuula-btn-orange tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                <AlertTriangle size={15} /> Review Moderation Queue ({reports.length})
+              </button>
+              <button type="button" onClick={() => setTab("verification")} className="tuula-btn-secondary tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                <ShieldCheck size={15} /> Issue Verification Record
+              </button>
+              <button type="button" onClick={() => setTab("audit")} className="tuula-btn-secondary tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                <Activity size={15} /> Inspect Audit Logs
+              </button>
+            </div>
+          </div>
+
+          <div className="tuula-card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>Recent Audit Events</h2>
+            <div className="tuula-table-wrap">
+              <table className="tuula-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Resource</th>
+                    <th>Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.recent_audit_events.slice(0, 8).map((ev) => (
+                    <tr key={ev.id}>
+                      <td><span className="tuula-badge tuula-badge-info">{ev.action}</span></td>
+                      <td style={{ fontSize: 12.5 }}>{ev.resource_type} &bull; <code style={{ fontSize: 11 }}>{ev.resource_id}</code></td>
+                      <td className="tuula-muted" style={{ whiteSpace: "nowrap" }}>{new Date(ev.created_at).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
+      )}
 
-        {/* OVERVIEW */}
-        {tab === "overview" && overview && (
-          <div className="tuula-card" style={{ padding: "20px" }}>
-            <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>Platform Activity Snapshot</h2>
-            <p className="tuula-muted" style={{ fontSize: "0.9rem", marginBottom: "12px" }}>
-              Active tenancies across the platform: <strong>{overview.active_tenancies_count}</strong>. Organisations: <strong>{overview.organisations_count}</strong>.
-            </p>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-              <button type="button" className="tuula-btn tuula-btn-secondary" onClick={() => setTab("users")}>Manage Users</button>
-              <button type="button" className="tuula-btn tuula-btn-secondary" onClick={() => setTab("moderation")}>Review Reports</button>
-              <button type="button" className="tuula-btn tuula-btn-secondary" onClick={() => setTab("verification")}>Issue Verification</button>
-            </div>
+      {/* USERS */}
+      {tab === "users" && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Registered Accounts ({filteredUsers.length})</h2>
+            <input
+              className="tuula-input"
+              style={{ maxWidth: 280, minHeight: 36 }}
+              placeholder="Search name, email, or phone..."
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+            />
           </div>
-        )}
-
-        {/* USERS */}
-        {tab === "users" && (
-          <div className="tuula-card" style={{ padding: "20px" }}>
-            <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "14px" }}>Registered Accounts</h2>
-            <div style={{ display: "grid", gap: "10px" }}>
-              {users.map((u) => (
-                <div key={u.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{u.display_name}</div>
-                    <div className="tuula-muted" style={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>
-                      {u.email || u.phone_number || u.id} • Status: <strong>{u.status}</strong>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button
-                      type="button"
-                      className="tuula-btn tuula-btn-secondary"
-                      style={{ padding: "6px 10px", fontSize: "0.78rem" }}
-                      onClick={() => {
-                        setVerForm((p) => ({ ...p, subject_type: "user", subject_id: u.id }));
-                        setTab("verification");
-                      }}
-                    >
-                      Verify User
-                    </button>
-                    {u.status === "active" ? (
-                      <button
-                        type="button"
-                        className="tuula-btn tuula-btn-danger"
-                        style={{ padding: "6px 10px", fontSize: "0.78rem" }}
-                        onClick={() => {
-                          if (!window.confirm(`Suspend account for ${u.display_name}?`)) return;
-                          runAction(() => apiFetch(`/admin/users/${u.id}/status/`, { method: "POST", body: JSON.stringify({ status: "suspended" }) }), "User account suspended.");
-                        }}
-                      >
-                        Suspend
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="tuula-btn tuula-btn-primary"
-                        style={{ padding: "6px 10px", fontSize: "0.78rem" }}
-                        onClick={() => runAction(() => apiFetch(`/admin/users/${u.id}/status/`, { method: "POST", body: JSON.stringify({ status: "active" }) }), "User account reinstated.")}
-                      >
-                        Reinstate
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="tuula-table-wrap">
+            <table className="tuula-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((u) => (
+                  <tr key={u.id}>
+                    <td><strong>{u.display_name}</strong></td>
+                    <td style={{ fontSize: 12.5 }}>{u.email || u.phone_number || u.id}</td>
+                    <td>
+                      <span className={`tuula-badge ${u.status === "active" ? "tuula-badge-success" : "tuula-badge-danger"}`}>
+                        {u.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button
+                          type="button"
+                          className="tuula-btn-secondary tuula-btn-sm"
+                          onClick={() => {
+                            setVerForm((p) => ({ ...p, subject_type: "user", subject_id: u.id }));
+                            setTab("verification");
+                          }}
+                        >
+                          Verify
+                        </button>
+                        {u.status === "active" ? (
+                          <button
+                            type="button"
+                            className="tuula-btn-danger tuula-btn-sm"
+                            onClick={() => {
+                              if (!window.confirm(`Suspend account for ${u.display_name}?`)) return;
+                              runAction(() => apiFetch(`/admin/users/${u.id}/status/`, { method: "POST", body: JSON.stringify({ status: "suspended" }) }), "User account suspended.");
+                            }}
+                          >
+                            Suspend
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="tuula-btn-primary tuula-btn-sm"
+                            onClick={() => runAction(() => apiFetch(`/admin/users/${u.id}/status/`, { method: "POST", body: JSON.stringify({ status: "active" }) }), "User account reinstated.")}
+                          >
+                            Reinstate
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* VERIFICATION */}
-        {tab === "verification" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              runAction(
-                () => apiFetch("/admin/verifications/", { method: "POST", body: JSON.stringify(verForm) }),
-                "Verification record saved and audited."
-              );
-            }}
-            className="tuula-card"
-            style={{ padding: "20px", maxWidth: "620px", display: "grid", gap: "12px" }}
-          >
-            <h2 style={{ fontSize: "1.05rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
-              <CheckCircle2 size={17} /> Record Verification Check
-            </h2>
+      {/* VERIFICATION */}
+      {tab === "verification" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runAction(
+              () => apiFetch("/admin/verifications/", { method: "POST", body: JSON.stringify(verForm) }),
+              "Verification record saved and audited."
+            );
+          }}
+          className="tuula-card"
+          style={{ padding: 24, maxWidth: 640, display: "grid", gap: 14 }}
+        >
+          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, display: "flex", alignItems: "center", gap: 8 }}>
+            <CheckCircle2 size={18} style={{ color: "var(--status-success-fg)" }} /> Record Verification Check
+          </h2>
+          <p className="tuula-muted" style={{ margin: 0, fontSize: 13 }}>
+            Use precise labels so tenants know exactly what was checked (Identity, Authority to Advertise, or Property).
+          </p>
+          <div>
+            <label className="tuula-label">Subject Type</label>
             <select className="tuula-select" value={verForm.subject_type} onChange={(e) => setVerForm({ ...verForm, subject_type: e.target.value })}>
               <option value="user">User / Advertiser Identity</option>
-              <option value="property">Property Ownership / Location</option>
+              <option value="property">Property Existence / Details</option>
               <option value="organisation">Business Organisation</option>
             </select>
-            <input className="tuula-input" placeholder="Subject UUID" required value={verForm.subject_id} onChange={(e) => setVerForm({ ...verForm, subject_id: e.target.value })} />
-            <input className="tuula-input" placeholder="Check type (e.g. identity_document_check)" value={verForm.check_type} onChange={(e) => setVerForm({ ...verForm, check_type: e.target.value })} />
-            <input className="tuula-input" placeholder="Label shown on listings (e.g. Identity checked)" value={verForm.summary_label} onChange={(e) => setVerForm({ ...verForm, summary_label: e.target.value })} />
+          </div>
+          <div>
+            <label className="tuula-label">Subject UUID</label>
+            <input className="tuula-input" placeholder="Paste user, property, or org UUID" required value={verForm.subject_id} onChange={(e) => setVerForm({ ...verForm, subject_id: e.target.value })} />
+          </div>
+          <div className="tuula-form-row-2">
+            <div>
+              <label className="tuula-label">Check Type</label>
+              <input className="tuula-input" value={verForm.check_type} onChange={(e) => setVerForm({ ...verForm, check_type: e.target.value })} />
+            </div>
+            <div>
+              <label className="tuula-label">Badge Label</label>
+              <input className="tuula-input" placeholder="Identity checked" value={verForm.summary_label} onChange={(e) => setVerForm({ ...verForm, summary_label: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className="tuula-label">Result</label>
             <select className="tuula-select" value={verForm.result} onChange={(e) => setVerForm({ ...verForm, result: e.target.value })}>
               <option value="verified">Verified</option>
               <option value="needs_review">Needs Review</option>
               <option value="rejected">Rejected</option>
             </select>
-            <button type="submit" className="tuula-btn tuula-btn-primary">Save Verification Record</button>
-          </form>
-        )}
-
-        {/* MODERATION QUEUE */}
-        {tab === "moderation" && (
-          <div className="tuula-card" style={{ padding: "20px" }}>
-            <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>Trust & Safety Moderation Queue</h2>
-            {reports.length === 0 ? (
-              <p className="tuula-muted">No listing reports in queue.</p>
-            ) : (
-              <div style={{ display: "grid", gap: "12px" }}>
-                {reports.map((r) => (
-                  <div key={r.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "14px", display: "grid", gap: "8px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                      <strong>{r.reason_code} — Report Status: {r.status}</strong>
-                      <Link href={`/listings/${r.listing}`} style={{ color: "var(--tuula-accent)", fontWeight: 600, fontSize: "0.85rem" }}>Inspect Listing →</Link>
-                    </div>
-                    <p className="tuula-muted" style={{ fontSize: "0.86rem" }}>{r.description}</p>
-                    {r.moderation_case && (
-                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                        <input
-                          className="tuula-input"
-                          style={{ flex: "1 1 180px", minWidth: 0 }}
-                          placeholder="Moderation rationale..."
-                          value={decisionNotes[r.moderation_case.id] || ""}
-                          onChange={(e) => setDecisionNotes({ ...decisionNotes, [r.moderation_case!.id]: e.target.value })}
-                        />
-                        <button type="button" className="tuula-btn tuula-btn-secondary" style={{ padding: "6px 10px", fontSize: "0.78rem" }} onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "no_violation", rationale: decisionNotes[r.moderation_case!.id] || "Reviewed: no violation found" }) }), "Marked no violation.")}>
-                          No Violation
-                        </button>
-                        <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "6px 10px", fontSize: "0.78rem" }} onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "suspend", rationale: decisionNotes[r.moderation_case!.id] || "Suspended pending verification" }) }), "Listing suspended.")}>
-                          Suspend Listing
-                        </button>
-                        <button type="button" className="tuula-btn tuula-btn-primary" style={{ padding: "6px 10px", fontSize: "0.78rem" }} onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "restore", rationale: decisionNotes[r.moderation_case!.id] || "Restored after review" }) }), "Listing restored.")}>
-                          Restore Listing
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
-        )}
+          <button type="submit" className="tuula-btn-primary">Save Verification Record</button>
+        </form>
+      )}
 
-        {/* AUDIT LOGS */}
-        {tab === "audit" && overview && (
-          <div className="tuula-card" style={{ padding: "20px" }}>
-            <h2 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "12px" }}>Recent Platform Audit Events</h2>
-            <div style={{ display: "grid", gap: "8px" }}>
-              {overview.recent_audit_events.map((ev) => (
-                <div key={ev.id} style={{ borderBottom: "1px solid var(--tuula-border)", paddingBottom: "8px", fontSize: "0.85rem", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                  <span style={{ overflowWrap: "anywhere" }}><strong>{ev.action}</strong> • {ev.resource_type} ({ev.resource_id})</span>
-                  <span className="tuula-muted">{new Date(ev.created_at).toLocaleString()}</span>
+      {/* MODERATION QUEUE */}
+      {tab === "moderation" && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>Trust &amp; Safety Moderation Queue ({reports.length})</h2>
+          {reports.length === 0 ? (
+            <p className="tuula-muted">No listing reports in queue right now.</p>
+          ) : (
+            <div style={{ display: "grid", gap: 12 }}>
+              {reports.map((r) => (
+                <div key={r.id} style={{ border: "1px solid var(--border-subtle)", borderRadius: 12, padding: 16, display: "grid", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{r.reference_code ? `${r.reference_code} • ` : ""}{r.reason_code}</strong>
+                      <span className="tuula-badge tuula-badge-warning">{r.status}</span>
+                    </div>
+                    <Link href={`/listings/${r.listing}`} style={{ color: "var(--brand-primary)", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
+                      Inspect Listing &rarr;
+                    </Link>
+                  </div>
+                  <p className="tuula-muted" style={{ margin: 0, fontSize: 13.5 }}>{r.details || r.description || "No additional details provided."}</p>
+                  {r.moderation_case && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
+                      <input
+                        className="tuula-input"
+                        style={{ flex: "1 1 200px", minHeight: 36 }}
+                        placeholder="Moderation rationale..."
+                        value={decisionNotes[r.moderation_case.id] || ""}
+                        onChange={(e) => setDecisionNotes({ ...decisionNotes, [r.moderation_case!.id]: e.target.value })}
+                      />
+                      <button type="button" className="tuula-btn-secondary tuula-btn-sm" onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "no_violation", rationale: decisionNotes[r.moderation_case!.id] || "Reviewed: no violation found" }) }), "Marked no violation.")}>No Violation</button>
+                      <button type="button" className="tuula-btn-danger tuula-btn-sm" onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "suspend", rationale: decisionNotes[r.moderation_case!.id] || "Suspended pending verification" }) }), "Listing suspended.")}>Suspend</button>
+                      <button type="button" className="tuula-btn-primary tuula-btn-sm" onClick={() => runAction(() => apiFetch(`/admin/moderation/${r.moderation_case!.id}/decide/`, { method: "POST", body: JSON.stringify({ action_type: "restore", rationale: decisionNotes[r.moderation_case!.id] || "Restored after review" }) }), "Listing restored.")}>Restore</button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* AUDIT LOGS */}
+      {tab === "audit" && overview && (
+        <div className="tuula-card" style={{ padding: 20 }}>
+          <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>Full Platform Audit Trail</h2>
+          <div className="tuula-table-wrap">
+            <table className="tuula-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Resource Type</th>
+                  <th>Resource ID</th>
+                  <th>Recorded At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.recent_audit_events.map((ev) => (
+                  <tr key={ev.id}>
+                    <td><span className="tuula-badge tuula-badge-neutral">{ev.action}</span></td>
+                    <td>{ev.resource_type}</td>
+                    <td><code style={{ fontSize: 11.5 }}>{ev.resource_id}</code></td>
+                    <td className="tuula-muted" style={{ whiteSpace: "nowrap" }}>{new Date(ev.created_at).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </WorkspaceShell>
   );
 }

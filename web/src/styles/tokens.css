@@ -1,29 +1,69 @@
+/* Tuula Design System Tokens & Core Primitives
+ * Brand: Navy #102A56 | Electric Blue #1677FF | Orange #FF8A24 | Cyan #00BCEB
+ */
+
 :root {
-  --bg-canvas: #f4f6f9;
-  --bg-surface: #ffffff;
-  --bg-surface-muted: #eaeef4;
-  --border-subtle: #dfe5ee;
-  --border-strong: #c2ccda;
-  --text-primary: #0f2544;
-  --text-secondary: #42546d;
-  --text-muted: #697a91;
-  --brand-navy: #0f2544;
-  --brand-navy-soft: #17345e;
-  --brand-primary: #1d63ed;
-  --brand-primary-hover: #154ec4;
+  color-scheme: light;
+  /* Brand Palette */
+  --brand-navy: #102a56;
+  --brand-navy-deep: #0b1d3d;
+  --brand-navy-soft: #1a3a70;
+  --brand-primary: #1677ff;
+  --brand-primary-hover: #0f5ed7;
+  --brand-primary-soft: rgba(22, 119, 255, 0.1);
   --brand-on-primary: #ffffff;
-  --brand-cyan: #06b6d4;
-  --status-success-bg: #e6f6ee;
-  --status-success-fg: #0f9d58;
-  --status-warning-bg: #fef3c7;
+  --brand-orange: #ff8a24;
+  --brand-orange-hover: #e67612;
+  --brand-orange-soft: rgba(255, 138, 36, 0.12);
+  --brand-cyan: #00bceb;
+  --brand-cyan-soft: rgba(0, 188, 235, 0.12);
+
+  /* Light Theme Surfaces & Text */
+  --bg-canvas: #f7f9fc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-surface-muted: #eef3f9;
+  --bg-header: rgba(255, 255, 255, 0.94);
+  --border-subtle: #e5eaf1;
+  --border-strong: #cbd5e1;
+  --text-primary: #172033;
+  --text-secondary: #66758a;
+  --text-muted: #7e8ca0;
+
+  /* Semantic Status */
+  --status-success-bg: #e7f8ef;
+  --status-success-fg: #0b875b;
+  --status-success-border: #b7ebd0;
+  --status-warning-bg: #fff5e5;
   --status-warning-fg: #b45309;
-  --status-danger-bg: #fee2e2;
-  --status-danger-fg: #dc2626;
-  --status-info-bg: #e8f0fe;
-  --status-info-fg: #1d63ed;
-  /* Workspace token aliases */
+  --status-warning-border: #fbd9a2;
+  --status-danger-bg: #fef0f0;
+  --status-danger-fg: #c92a2a;
+  --status-danger-border: #f8c4c4;
+  --status-info-bg: #ebf4ff;
+  --status-info-fg: #1258c7;
+  --status-info-border: #bfd9ff;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-fg: #475569;
+
+  /* Shadows & Radii */
+  --shadow-xs: 0 1px 2px rgba(16, 42, 86, 0.05);
+  --shadow-sm: 0 2px 10px rgba(16, 42, 86, 0.06);
+  --shadow-md: 0 10px 28px rgba(16, 42, 86, 0.1);
+  --shadow-lg: 0 20px 48px rgba(16, 42, 86, 0.16);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  /* Typography */
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Backward-compatible workspace aliases */
   --tuula-navy: var(--brand-navy);
   --tuula-accent: var(--brand-primary);
+  --tuula-orange: var(--brand-orange);
+  --tuula-cyan: var(--brand-cyan);
   --tuula-verified: var(--status-success-fg);
   --tuula-warning: var(--status-warning-fg);
   --tuula-danger: var(--status-danger-fg);
@@ -33,31 +73,54 @@
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #091322;
-  --bg-surface: #0f1f36;
-  --bg-surface-muted: #172a47;
-  --border-subtle: #233a5e;
-  --border-strong: #345282;
-  --text-primary: #f1f5f9;
-  --text-secondary: #b4c3d8;
-  --text-muted: #7f94b2;
-  --brand-navy: #0b182c;
-  --brand-navy-soft: #162c4d;
-  --brand-primary: #3b82f6;
-  --brand-primary-hover: #60a5fa;
-  --brand-on-primary: #ffffff;
+  color-scheme: dark;
+  /* Dark Theme Surfaces & Text */
+  --bg-canvas: #0b1220;
+  --bg-surface: #121d30;
+  --bg-elevated: #18263d;
+  --bg-surface-muted: #1b2b44;
+  --bg-header: rgba(18, 29, 48, 0.94);
+  --border-subtle: #293750;
+  --border-strong: #394c6e;
+  --text-primary: #f4f7fc;
+  --text-secondary: #a7b4c8;
+  --text-muted: #7f91ad;
+
+  --brand-primary: #338aff;
+  --brand-primary-hover: #529dff;
+  --brand-primary-soft: rgba(51, 138, 255, 0.16);
+  --brand-orange: #ff9438;
+  --brand-orange-hover: #ffaa5e;
+  --brand-orange-soft: rgba(255, 148, 56, 0.16);
   --brand-cyan: #22d3ee;
-  --status-success-bg: #0c3322;
+  --brand-cyan-soft: rgba(34, 211, 238, 0.14);
+
+  /* Semantic Status (Dark) */
+  --status-success-bg: rgba(16, 185, 129, 0.16);
   --status-success-fg: #34d399;
-  --status-warning-bg: #3b280b;
+  --status-success-border: rgba(52, 211, 153, 0.35);
+  --status-warning-bg: rgba(245, 158, 11, 0.16);
   --status-warning-fg: #fbbf24;
-  --status-danger-bg: #3d1417;
+  --status-warning-border: rgba(251, 191, 36, 0.35);
+  --status-danger-bg: rgba(239, 68, 68, 0.16);
   --status-danger-fg: #f87171;
-  --status-info-bg: #13284a;
+  --status-danger-border: rgba(248, 113, 113, 0.35);
+  --status-info-bg: rgba(51, 138, 255, 0.16);
   --status-info-fg: #93c5fd;
-  /* Workspace token aliases */
-  --tuula-navy: var(--brand-navy);
+  --status-info-border: rgba(147, 197, 253, 0.35);
+  --status-neutral-bg: #1b2b44;
+  --status-neutral-fg: #cbd5e1;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.56);
+
+  /* Backward-compatible workspace aliases */
+  --tuula-navy: #0f203d;
   --tuula-accent: var(--brand-primary);
+  --tuula-orange: var(--brand-orange);
+  --tuula-cyan: var(--brand-cyan);
   --tuula-verified: var(--status-success-fg);
   --tuula-warning: var(--status-warning-fg);
   --tuula-danger: var(--status-danger-fg);
@@ -81,8 +144,10 @@ body {
   overflow-x: clip;
   background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 img,
@@ -97,23 +162,8 @@ pre {
   word-break: break-word;
 }
 
-.tuula-container,
-.tuula-card,
-.tuula-grid > * {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.tuula-form-row-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.tuula-form-row-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+a {
+  color: inherit;
 }
 
 :focus-visible {
@@ -130,86 +180,151 @@ pre {
   }
 }
 
+/* Layout Containers */
 .tuula-container {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 20px;
 }
 
+@media (max-width: 640px) {
+  .tuula-container {
+    padding: 0 14px;
+  }
+}
+
+.tuula-container,
+.tuula-card,
+.tuula-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Cards */
 .tuula-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  box-shadow: 0 2px 10px rgba(15, 37, 68, 0.05);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.tuula-card-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .tuula-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 26px rgba(15, 37, 68, 0.1);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 
-.tuula-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 10px;
-  border: none;
-  background: var(--brand-primary);
-  color: var(--brand-on-primary);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
+a.tuula-card {
+  color: inherit;
   text-decoration: none;
-  transition: background 160ms ease;
+  display: block;
 }
 
-.tuula-btn-primary:hover {
-  background: var(--brand-primary-hover);
-}
-
-.tuula-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 15px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background 160ms ease;
-}
-
-.tuula-btn-secondary:hover {
-  background: var(--bg-surface-muted);
-}
-
+/* Buttons */
+.tuula-btn,
+.tuula-btn-primary,
+.tuula-btn-orange,
+.tuula-btn-secondary,
+.tuula-btn-ghost,
 .tuula-btn-danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 0 16px;
   border-radius: 10px;
-  border: 1px solid var(--status-danger-fg);
-  background: var(--status-danger-bg);
-  color: var(--status-danger-fg);
+  font-family: inherit;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1;
   cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
 }
 
+.tuula-btn:disabled,
+.tuula-btn-primary:disabled,
+.tuula-btn-orange:disabled,
+.tuula-btn-secondary:disabled,
+.tuula-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tuula-btn-primary {
+  border: none;
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.25);
+}
+
+.tuula-btn-primary:hover:not(:disabled) {
+  background: var(--brand-primary-hover);
+  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.35);
+}
+
+.tuula-btn-orange {
+  border: none;
+  background: var(--brand-orange);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(255, 138, 36, 0.3);
+}
+
+.tuula-btn-orange:hover:not(:disabled) {
+  background: var(--brand-orange-hover);
+  box-shadow: 0 4px 14px rgba(255, 138, 36, 0.4);
+}
+
+.tuula-btn-secondary {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.tuula-btn-secondary:hover:not(:disabled) {
+  background: var(--bg-surface-muted);
+}
+
+.tuula-btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.tuula-btn-ghost:hover:not(:disabled) {
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+.tuula-btn-danger {
+  border: 1px solid var(--status-danger-border);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+.tuula-btn-danger:hover:not(:disabled) {
+  border-color: var(--status-danger-fg);
+}
+
+.tuula-btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+/* Pills & Badges */
 .tuula-pill {
   display: inline-flex;
   align-items: center;
@@ -224,59 +339,118 @@ pre {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: all 150ms ease;
+}
+
+.tuula-pill:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
 }
 
 .tuula-pill-active {
   background: var(--brand-primary);
   border-color: var(--brand-primary);
-  color: var(--brand-on-primary);
+  color: #ffffff;
 }
 
+.tuula-pill-active:hover {
+  color: #ffffff;
+  background: var(--brand-primary-hover);
+}
+
+.tuula-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tuula-badge-success {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border: 1px solid var(--status-success-border);
+}
+
+.tuula-badge-warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  border: 1px solid var(--status-warning-border);
+}
+
+.tuula-badge-danger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  border: 1px solid var(--status-danger-border);
+}
+
+.tuula-badge-info {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+  border: 1px solid var(--status-info-border);
+}
+
+.tuula-badge-neutral {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Form Controls */
 .tuula-input,
 .tuula-select,
 .tuula-textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 42px;
+  padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 14px;
   font-family: inherit;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tuula-input:focus,
+.tuula-select:focus,
+.tuula-textarea:focus {
+  outline: none;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px var(--brand-primary-soft);
+}
+
+.tuula-input::placeholder,
+.tuula-textarea::placeholder {
+  color: var(--text-muted);
 }
 
 .tuula-textarea {
-  min-height: 76px;
+  min-height: 82px;
   resize: vertical;
+}
+
+.tuula-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
 }
 
 .tuula-muted {
   color: var(--text-secondary);
 }
 
-.tuula-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  font-size: 12px;
-  font-weight: 700;
+.money-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-.tuula-skeleton {
-  background: var(--bg-surface-muted);
-  border-radius: 10px;
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-a.tuula-card {
-  color: inherit;
-  text-decoration: none;
-  display: block;
-}
-
+/* Grids */
 .tuula-grid {
   display: grid;
   gap: 16px;
@@ -292,6 +466,18 @@ a.tuula-card {
 
 .tuula-grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tuula-form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tuula-form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 @media (max-width: 1024px) {
@@ -313,27 +499,234 @@ a.tuula-card {
 
 .tuula-scroll-row {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   overflow-x: auto;
   padding-bottom: 6px;
   scrollbar-width: thin;
 }
 
-.money-tabular {
-  font-variant-numeric: tabular-nums;
+/* Data Tables */
+.tuula-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
 }
 
+.tuula-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 600px;
+}
+
+.tuula-table th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.tuula-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.tuula-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tuula-table tbody tr:hover td {
+  background: var(--bg-surface-muted);
+}
+
+/* Workspace Sidebar Shell */
+.tuula-ws-layout {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  min-height: calc(100vh - 68px);
+  width: 100%;
+  max-width: 100%;
+}
+
+.tuula-ws-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px;
+  gap: 6px;
+  border-right: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 68px;
+  height: calc(100vh - 68px);
+  overflow-y: auto;
+}
+
+.tuula-ws-sidebar-business {
+  background: #102a56;
+  color: #f4f7fc;
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+.tuula-ws-sidebar-admin {
+  background: #0b1220;
+  color: #f4f7fc;
+  border-right-color: #1f2e47;
+}
+
+.tuula-ws-sidebar-tenant {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-right-color: var(--border-subtle);
+}
+
+.tuula-ws-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tuula-ws-sidebar-business .tuula-ws-nav-item,
+.tuula-ws-sidebar-admin .tuula-ws-nav-item {
+  color: rgba(244, 247, 252, 0.78);
+}
+
+.tuula-ws-sidebar-business .tuula-ws-nav-item:hover,
+.tuula-ws-sidebar-admin .tuula-ws-nav-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.tuula-ws-sidebar-business .tuula-ws-nav-item-active {
+  background: #1677ff;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.35);
+}
+
+.tuula-ws-sidebar-admin .tuula-ws-nav-item-active {
+  background: linear-gradient(90deg, #1677ff 0%, #0f5ed7 100%);
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.32);
+}
+
+.tuula-ws-sidebar-tenant .tuula-ws-nav-item {
+  color: var(--text-secondary);
+}
+
+.tuula-ws-sidebar-tenant .tuula-ws-nav-item:hover {
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+.tuula-ws-sidebar-tenant .tuula-ws-nav-item-active {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+}
+
+.tuula-ws-main {
+  padding: 24px 28px 64px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.tuula-ws-mobile-bar {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .tuula-ws-layout {
+    grid-template-columns: 1fr;
+  }
+  .tuula-ws-sidebar {
+    display: none;
+  }
+  .tuula-ws-sidebar-open {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh;
+    width: min(290px, 84vw);
+    z-index: 90;
+    box-shadow: var(--shadow-lg);
+  }
+  .tuula-ws-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+  .tuula-ws-main {
+    padding: 16px 14px 80px;
+  }
+}
+
+/* Modal & Drawer */
+.tuula-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(11, 18, 32, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.tuula-modal-panel {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+  color: var(--text-primary);
+}
+
+/* Skeleton Loader */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
 }
 
+.tuula-skeleton,
 .skeleton {
   background: var(--bg-surface-muted);
   border-radius: 10px;
   animation: pulse 1.4s ease-in-out infinite;
 }
 
+/* Responsive visibility helpers */
 .tuula-mobile-only {
   display: none;
 }
@@ -342,7 +735,7 @@ a.tuula-card {
   display: none;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1080px) {
   .tuula-desktop-only {
     display: none !important;
   }
@@ -353,7 +746,7 @@ a.tuula-card {
 
 @media (max-width: 768px) {
   main {
-    padding-bottom: 96px !important;
+    padding-bottom: 88px !important;
   }
   .tuula-sticky-mobile-bar {
     display: flex;
@@ -364,10 +757,10 @@ a.tuula-card {
     z-index: 45;
     background: var(--bg-surface);
     border-top: 1px solid var(--border-subtle);
-    padding: 10px 16px;
+    padding: 10px 14px;
     gap: 10px;
     align-items: center;
     justify-content: space-between;
-    box-shadow: 0 -4px 16px rgba(15, 37, 68, 0.08);
+    box-shadow: 0 -4px 20px rgba(11, 18, 32, 0.12);
   }
 }
