@@ -440,7 +440,7 @@ export default function DiscoveryPage() {
               alignItems: "flex-end",
             }}
           >
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.25) 0%, rgba(15,37,68,0.92) 100%)" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.52) 0%, rgba(15,37,68,0.95) 100%)" }} />
             <div style={{ position: "relative", padding: 24 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-cyan)" }}>FOR TENANTS</div>
               <h3 style={{ margin: "6px 0 8px", fontSize: 22 }}>Rent with clarity &amp; protection</h3>
@@ -467,7 +467,7 @@ export default function DiscoveryPage() {
               alignItems: "flex-end",
             }}
           >
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.25) 0%, rgba(15,37,68,0.92) 100%)" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,37,68,0.52) 0%, rgba(15,37,68,0.95) 100%)" }} />
             <div style={{ position: "relative", padding: 24 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-cyan)" }}>FOR LANDLORDS, MANAGERS &amp; AGENTS</div>
               <h3 style={{ margin: "6px 0 8px", fontSize: 22 }}>Manage units, rent &amp; teams effortlessly</h3>

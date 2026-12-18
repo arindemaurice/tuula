@@ -21,6 +21,15 @@
   --status-danger-fg: #dc2626;
   --status-info-bg: #e8f0fe;
   --status-info-fg: #1d63ed;
+  /* Workspace token aliases */
+  --tuula-navy: var(--brand-navy);
+  --tuula-accent: var(--brand-primary);
+  --tuula-verified: var(--status-success-fg);
+  --tuula-warning: var(--status-warning-fg);
+  --tuula-danger: var(--status-danger-fg);
+  --tuula-surface-soft: var(--bg-surface-muted);
+  --tuula-border: var(--border-subtle);
+  --tuula-ink: var(--text-primary);
 }
 
 [data-theme="dark"] {
@@ -46,6 +55,15 @@
   --status-danger-fg: #f87171;
   --status-info-bg: #13284a;
   --status-info-fg: #93c5fd;
+  /* Workspace token aliases */
+  --tuula-navy: var(--brand-navy);
+  --tuula-accent: var(--brand-primary);
+  --tuula-verified: var(--status-success-fg);
+  --tuula-warning: var(--status-warning-fg);
+  --tuula-danger: var(--status-danger-fg);
+  --tuula-surface-soft: var(--bg-surface-muted);
+  --tuula-border: var(--border-subtle);
+  --tuula-ink: var(--text-primary);
 }
 
 *,
@@ -181,7 +199,9 @@ body {
   color: var(--brand-on-primary);
 }
 
-.tuula-input {
+.tuula-input,
+.tuula-select,
+.tuula-textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -190,6 +210,70 @@ body {
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 14px;
+  font-family: inherit;
+}
+
+.tuula-textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.tuula-muted {
+  color: var(--text-secondary);
+}
+
+.tuula-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tuula-skeleton {
+  background: var(--bg-surface-muted);
+  border-radius: 10px;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+a.tuula-card {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+}
+
+.tuula-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.tuula-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tuula-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tuula-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1024px) {
+  .tuula-grid-4,
+  .tuula-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .tuula-grid-4,
+  .tuula-grid-3,
+  .tuula-grid-2 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .tuula-scroll-row {

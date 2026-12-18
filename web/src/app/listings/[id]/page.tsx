@@ -77,10 +77,25 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         setListing(data);
         // Track recently viewed in localStorage for Tenant workspace
         try {
-          const prev: Array<{ id: string; headline: string; rent_amount: number; neighbourhood: string }> =
-            JSON.parse(localStorage.getItem("tuula_recently_viewed") || "[]");
+          const prev: Array<{
+            id: string;
+            headline: string;
+            neighbourhood: string;
+            district: string;
+            rent_amount: number;
+            rent_frequency: string;
+            image: string | null;
+          }> = JSON.parse(localStorage.getItem("tuula_recently_viewed") || "[]");
           const next = [
-            { id: data.id, headline: data.headline, rent_amount: data.rent_amount, neighbourhood: data.neighbourhood },
+            {
+              id: data.id,
+              headline: data.headline,
+              neighbourhood: data.neighbourhood,
+              district: data.district,
+              rent_amount: data.rent_amount,
+              rent_frequency: data.rent_frequency,
+              image: data.media?.[0]?.storage_key || null,
+            },
             ...prev.filter((p) => p.id !== data.id),
           ].slice(0, 6);
           localStorage.setItem("tuula_recently_viewed", JSON.stringify(next));
