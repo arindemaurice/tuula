@@ -69,6 +69,13 @@ export default function RegisterPage() {
           <button type="submit" disabled={loading} className="tuula-btn-orange" style={{ marginTop: 4 }}>
             {loading ? "Creating account..." : "Create Account"}
           </button>
+          <p className="tuula-muted" style={{ margin: 0, fontSize: 11.5, textAlign: "center", lineHeight: 1.5 }}>
+            By registering, you agree to Tuula&apos;s{" "}
+            <Link href="/verification-and-terms" style={{ color: "var(--brand-primary)", fontWeight: 600 }}>
+              Verification Rules, Terms &amp; Enforcement Policy
+            </Link>
+            . Fake or misleading listings result in immediate removal and permanent ban.
+          </p>
         </form>
 
         <p className="tuula-muted" style={{ margin: "18px 0 0", fontSize: 13, textAlign: "center" }}>

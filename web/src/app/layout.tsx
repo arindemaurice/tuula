@@ -84,6 +84,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <p style={{ fontSize: 13, color: "#B8C7DC", lineHeight: 1.65, margin: 0 }}>
                   Tuula separates identity checks, advertising authority checks, and property checks. Report suspicious or unavailable listings from any property page.
                 </p>
+                <Link href="/verification-and-terms" style={{ display: "inline-block", marginTop: 10, color: "#FFAA5E", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
+                  Verification, Terms &amp; Enforcement &rarr;
+                </Link>
               </div>
             </div>
             <div

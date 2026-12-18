@@ -24,6 +24,7 @@ import { PropertyCard } from "@/components/PropertyCard";
 interface MeResponse {
   user_id: string;
   profile: { display_name: string; email: string | null; phone_number: string | null };
+  platform_roles?: string[];
 }
 
 interface SavedItem {
@@ -287,9 +288,22 @@ export default function TenantWorkspacePage() {
       activeId={tab}
       onSelect={(id) => setTab(id as TenantTab)}
       sidebarFooter={
-        <Link href="/" className="tuula-btn-primary tuula-btn-sm" style={{ width: "100%" }}>
-          <Search size={14} /> Browse Homes
-        </Link>
+        <div style={{ display: "grid", gap: 6 }}>
+          <Link href="/" className="tuula-btn-primary tuula-btn-sm" style={{ width: "100%" }}>
+            <Search size={14} /> Browse Homes
+          </Link>
+          <Link href="/business" style={{ textAlign: "center", fontSize: 12.5, color: "var(--brand-primary)", fontWeight: 600, textDecoration: "none", padding: "4px 0" }}>
+            Switch to Business &rarr;
+          </Link>
+          {(me?.platform_roles || []).some((r) => r === "platform_admin" || r === "moderator") && (
+            <Link href="/admin" style={{ textAlign: "center", fontSize: 12, color: "var(--status-danger-fg)", fontWeight: 700, textDecoration: "none", padding: "2px 0" }}>
+              Central Admin &rarr;
+            </Link>
+          )}
+          <Link href="/verification-and-terms" style={{ textAlign: "center", fontSize: 11.5, color: "var(--text-secondary)", textDecoration: "none", padding: "2px 0" }}>
+            Verification &amp; Terms
+          </Link>
+        </div>
       }
     >
       {/* Friendly Tenant Header Banner (Distinct from Business/Admin) */}

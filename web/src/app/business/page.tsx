@@ -226,6 +226,8 @@ export default function BusinessWorkspacePage() {
     notes: "",
   });
   const [grantForm, setGrantForm] = useState({ email: "", scope: "advertise" });
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgType, setNewOrgType] = useState("landlord");
 
   const loadPropertyDetails = useCallback(async (propId: string) => {
     if (!propId) return;
@@ -409,12 +411,35 @@ export default function BusinessWorkspacePage() {
       onSelect={(id) => setTab(id as BusinessTab)}
       sidebarFooter={
         <div style={{ display: "grid", gap: 8 }}>
+          {(me?.workspaces?.length || 0) > 1 && (
+            <select
+              aria-label="Switch business organisation"
+              className="tuula-select"
+              value={selectedOrgId}
+              onChange={(e) => setSelectedOrgId(e.target.value)}
+              style={{ minHeight: 34, fontSize: 12, background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.22)" }}
+            >
+              {me?.workspaces?.map((w) => (
+                <option key={w.organisation_id} value={w.organisation_id} style={{ color: "#102A56" }}>
+                  {w.display_name}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="button" onClick={() => setModal("property")} className="tuula-btn-orange tuula-btn-sm" style={{ width: "100%" }}>
             <PlusCircle size={14} /> Add Property
           </button>
-          <Link href="/tenant" className="tuula-btn-sm" style={{ textAlign: "center", color: "rgba(244,247,252,0.8)", textDecoration: "none", fontSize: 12.5, padding: "6px 0" }}>
+          <Link href="/verification-and-terms" style={{ textAlign: "center", color: "#FFAA5E", textDecoration: "none", fontSize: 12, fontWeight: 600, padding: "4px 0" }}>
+            Verification &amp; Strict Terms
+          </Link>
+          <Link href="/tenant" style={{ textAlign: "center", color: "rgba(244,247,252,0.8)", textDecoration: "none", fontSize: 12.5, padding: "4px 0" }}>
             Switch to Tenant View &rarr;
           </Link>
+          {(me?.platform_roles || []).some((r) => r === "platform_admin" || r === "moderator") && (
+            <Link href="/admin" style={{ textAlign: "center", color: "#F87171", textDecoration: "none", fontSize: 12, fontWeight: 700, padding: "2px 0" }}>
+              Central Admin &rarr;
+            </Link>
+          )}
         </div>
       }
     >
@@ -446,6 +471,45 @@ export default function BusinessWorkspacePage() {
         >
           {feedback.text}
         </div>
+      )}
+
+      {/* Guided Onboarding if user has no business organisation yet */}
+      {(me?.workspaces?.length || 0) === 0 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newOrgName.trim()) return;
+            runAction(
+              async () => {
+                await apiFetch("/organisations/", {
+                  method: "POST",
+                  body: JSON.stringify({ display_name: newOrgName.trim(), org_type: newOrgType }),
+                });
+                setNewOrgName("");
+              },
+              "Business profile created. Review Verification & Terms before publishing."
+            );
+          }}
+          className="tuula-card"
+          style={{ padding: 20, marginBottom: 20, borderLeft: "4px solid var(--brand-orange)", display: "grid", gap: 12 }}
+        >
+          <div>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Create Your Landlord / Business Profile</h2>
+            <p className="tuula-muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+              You&apos;re switching into the Business Workspace. Create an organisation first to register properties and listings. All listings must follow Tuula&apos;s{" "}
+              <Link href="/verification-and-terms" style={{ color: "var(--brand-primary)", fontWeight: 700 }}>Verification Rules &amp; Terms</Link>.
+            </p>
+          </div>
+          <div className="tuula-form-row-3">
+            <input className="tuula-input" required placeholder="Organisation or landlord name" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
+            <select className="tuula-select" value={newOrgType} onChange={(e) => setNewOrgType(e.target.value)}>
+              <option value="landlord">Individual Landlord</option>
+              <option value="management_company">Property Management Co.</option>
+              <option value="agency">Real Estate Agency</option>
+            </select>
+            <button type="submit" className="tuula-btn-orange">Create Business Profile</button>
+          </div>
+        </form>
       )}
 
       {/* KPI Strip */}

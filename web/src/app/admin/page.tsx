@@ -182,9 +182,17 @@ export default function AdminWorkspacePage() {
       activeId={tab}
       onSelect={(id) => setTab(id as AdminTab)}
       sidebarFooter={
-        <Link href="/" style={{ display: "block", textAlign: "center", fontSize: 12.5, color: "rgba(244,247,252,0.75)", textDecoration: "none", padding: "6px 0" }}>
-          View Public Marketplace &rarr;
-        </Link>
+        <div style={{ display: "grid", gap: 4 }}>
+          <Link href="/business" style={{ display: "block", textAlign: "center", fontSize: 12.5, color: "#00BCEB", fontWeight: 600, textDecoration: "none", padding: "4px 0" }}>
+            Business Workspace &rarr;
+          </Link>
+          <Link href="/tenant" style={{ display: "block", textAlign: "center", fontSize: 12.5, color: "rgba(244,247,252,0.78)", textDecoration: "none", padding: "4px 0" }}>
+            Tenant Portal &rarr;
+          </Link>
+          <Link href="/" style={{ display: "block", textAlign: "center", fontSize: 12, color: "rgba(244,247,252,0.65)", textDecoration: "none", padding: "4px 0" }}>
+            Public Marketplace &rarr;
+          </Link>
+        </div>
       }
     >
       {/* Command-Centre Header */}

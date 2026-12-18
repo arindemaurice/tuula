@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, Briefcase, Home, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, Home, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
 import { apiFetch, bffAuth } from "@/lib/api";
 import { useTheme } from "@/components/ThemeProvider";
 import { TuulaLogo } from "@/components/TuulaLogo";
@@ -12,8 +12,10 @@ export function Navbar() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<Array<{ organisation_id: string; display_name: string; roles: string[] }>>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/session")
@@ -23,8 +25,13 @@ export function Navbar() {
         setLoggedIn(authed);
         if (authed) {
           try {
-            const me = await apiFetch<{ profile: { display_name: string }; platform_roles: string[] }>("/me/");
+            const me = await apiFetch<{
+              profile: { display_name: string };
+              platform_roles: string[];
+              workspaces?: Array<{ organisation_id: string; display_name: string; roles: string[] }>;
+            }>("/me/");
             setDisplayName(me.profile.display_name);
+            setWorkspaces(me.workspaces || []);
             setIsAdmin((me.platform_roles || []).some((r) => r === "moderator" || r === "platform_admin"));
             const notifs = await apiFetch<Array<{ read_at: string | null }>>("/notifications/");
             setUnreadCount(Array.isArray(notifs) ? notifs.filter((n) => !n.read_at).length : 0);
@@ -165,14 +172,67 @@ export function Navbar() {
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {loggedIn ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              title={displayName || "Account"}
-              className="tuula-btn-secondary tuula-btn-sm"
-            >
-              <LogOut size={14} /> Log out
-            </button>
+            <div style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={() => setSwitcherOpen((o) => !o)}
+                className="tuula-btn-secondary tuula-btn-sm"
+                aria-expanded={switcherOpen}
+                aria-label="Account and workspace switcher"
+                style={{ gap: 6 }}
+              >
+                <User size={14} />
+                <span style={{ maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {displayName?.split(" ")[0] || "Account"}
+                </span>
+                <ChevronDown size={13} />
+              </button>
+              {switcherOpen && (
+                <div
+                  className="tuula-card-elevated"
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "calc(100% + 8px)",
+                    width: 248,
+                    padding: 10,
+                    zIndex: 80,
+                    display: "grid",
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ padding: "6px 8px 8px", borderBottom: "1px solid var(--border-subtle)", marginBottom: 4 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{displayName || "Tuula Member"}</div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+                      {workspaces.length > 0 ? `${workspaces.length} business org${workspaces.length > 1 ? "s" : ""}` : "Tenant account"}
+                      {isAdmin ? " · Admin" : ""}
+                    </div>
+                  </div>
+                  <Link href="/tenant" onClick={() => setSwitcherOpen(false)} className="tuula-btn-ghost tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                    <Home size={14} /> Tenant Portal
+                  </Link>
+                  <Link href="/business" onClick={() => setSwitcherOpen(false)} className="tuula-btn-ghost tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                    <Briefcase size={14} /> Business Workspace
+                  </Link>
+                  {isAdmin && (
+                    <Link href="/admin" onClick={() => setSwitcherOpen(false)} className="tuula-btn-ghost tuula-btn-sm" style={{ justifyContent: "flex-start", color: "var(--status-danger-fg)" }}>
+                      <ShieldCheck size={14} /> Central Administration
+                    </Link>
+                  )}
+                  <Link href="/workspace" onClick={() => setSwitcherOpen(false)} className="tuula-btn-ghost tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                    All Workspaces
+                  </Link>
+                  <Link href="/verification-and-terms" onClick={() => setSwitcherOpen(false)} className="tuula-btn-ghost tuula-btn-sm" style={{ justifyContent: "flex-start" }}>
+                    Verification &amp; Terms
+                  </Link>
+                  <div style={{ borderTop: "1px solid var(--border-subtle)", marginTop: 4, paddingTop: 4 }}>
+                    <button type="button" onClick={handleLogout} className="tuula-btn-ghost tuula-btn-sm" style={{ width: "100%", justifyContent: "flex-start", color: "var(--status-danger-fg)" }}>
+                      <LogOut size={14} /> Log out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <Link href="/login" className="tuula-btn-ghost tuula-btn-sm">
@@ -229,6 +289,9 @@ export function Navbar() {
             </Link>
             <Link href="/#how-it-works" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
               How It Works
+            </Link>
+            <Link href="/verification-and-terms" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
+              Verification &amp; Terms
             </Link>
             <Link href="/tenant" onClick={() => setMenuOpen(false)} className="tuula-btn-secondary" style={{ justifyContent: "flex-start" }}>
               <Home size={15} /> Tenant Workspace

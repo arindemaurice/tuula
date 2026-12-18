@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { bffAuth } from "@/lib/api";
+import { apiFetch, bffAuth } from "@/lib/api";
 import { TuulaLogo } from "@/components/TuulaLogo";
 
 export default function LoginPage() {
@@ -17,7 +17,19 @@ export default function LoginPage() {
     setError(null);
     try {
       await bffAuth("/api/auth/login", { identifier, password });
-      window.location.href = "/workspace";
+      try {
+        const me = await apiFetch<{ workspaces?: Array<unknown>; platform_roles?: string[] }>("/me/");
+        const last = localStorage.getItem("tuula_last_workspace");
+        const isAdmin = (me.platform_roles || []).some((r) => r === "platform_admin" || r === "moderator");
+        const hasBiz = (me.workspaces || []).length > 0;
+        if (last === "admin" && isAdmin) window.location.href = "/admin";
+        else if (last === "business" && hasBiz) window.location.href = "/business";
+        else if (last === "tenant") window.location.href = "/tenant";
+        else if (!hasBiz && !isAdmin) window.location.href = "/tenant";
+        else window.location.href = "/workspace";
+      } catch {
+        window.location.href = "/workspace";
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {

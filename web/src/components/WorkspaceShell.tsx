@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -37,6 +37,14 @@ export function WorkspaceShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isDarkRail = variant === "business" || variant === "admin";
   const activeItem = navItems.find((n) => n.id === activeId);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("tuula_last_workspace", variant);
+    } catch {
+      // ignore storage errors
+    }
+  }, [variant]);
 
   return (
     <div style={{ width: "100%", maxWidth: "100%", overflowX: "clip" }}>
