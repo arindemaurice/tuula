@@ -59,8 +59,8 @@ export function formatUGX(amount: number): string {
 }
 
 export function mediaUrl(storageKey: string): string {
-  const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1").replace(/\/api\/v1\/?$/, "");
-  return `${apiBase}/media/${storageKey.replace(/^\/+/, "")}`;
+  if (/^https?:\/\//i.test(storageKey)) return storageKey;
+  return `/api/media/${storageKey.replace(/^\/+/, "")}`;
 }
 
 export class ApiError extends Error {

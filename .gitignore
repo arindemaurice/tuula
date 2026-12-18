@@ -43,7 +43,7 @@ build/
 *.iml
 
 # Media / Uploads (local dev only)
-media/
+backend/media/
 uploads/
 staticfiles/
 

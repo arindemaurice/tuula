@@ -29,6 +29,10 @@ DEMO_IMAGES = [
     ("hero-kampala-apartment.jpg", "Modern Kampala apartment exterior & balcony"),
     ("interior-modern.jpg", "Spacious contemporary living area and kitchen"),
     ("house-compound.jpg", "Gated residential compound with green lawn & parking"),
+    ("kampala-kololo-residence.jpg", "Kololo terrace apartment exterior & glass balconies"),
+    ("kampala-bedsitter.jpg", "Bright modern studio bedsitter with kitchenette"),
+    ("kampala-muzigo-courtyard.jpg", "Neat modern Ugandan courtyard rental units"),
+    ("kampala-bedroom-suite.jpg", "Contemporary master bedroom suite with wardrobe"),
 ]
 
 
@@ -135,12 +139,13 @@ class Command(BaseCommand):
         agent_pw = self._resolve_password(options["agent_password"], "TUULA_AGENT_PASSWORD", "agent.trial@tuula.ug")
         tenant_pw = self._resolve_password(options["tenant_password"], "TUULA_TENANT_PASSWORD", "tenant.trial@tuula.ug")
 
-        # Keep legacy demo landlord record intact if present (with photo attached)
+        # Keep legacy demo landlord record intact if present (assign unique courtyard cover photo)
         legacy_landlord = User.objects.filter(email="demo.landlord@tuula.ug").first()
         if legacy_landlord:
             _ensure_verified(legacy_landlord, "Demo Identity Checked")
             for legacy_listing in Listing.objects.filter(advertiser_user=legacy_landlord, status=Listing.Status.PUBLISHED):
-                _attach_media(legacy_listing, image_meta, ["hero-kampala-apartment.jpg", "interior-modern.jpg"])
+                ListingMedia.objects.filter(listing=legacy_listing, storage_key__startswith="listings/demo/").delete()
+                _attach_media(legacy_listing, image_meta, ["kampala-muzigo-courtyard.jpg", "kampala-bedsitter.jpg", "kampala-bedroom-suite.jpg"])
 
         # 1. Verified Platform Admin
         admin_user, _ = _get_or_create_user(
@@ -324,7 +329,8 @@ class Command(BaseCommand):
                 "last_confirmed_at": timezone.now(),
             },
         )
-        _attach_media(l_ntinda, image_meta, ["hero-kampala-apartment.jpg", "interior-modern.jpg"])
+        ListingMedia.objects.filter(listing=l_ntinda, storage_key__startswith="listings/demo/").delete()
+        _attach_media(l_ntinda, image_meta, ["hero-kampala-apartment.jpg", "interior-modern.jpg", "kampala-bedroom-suite.jpg"])
 
         l_kololo, _ = Listing.objects.get_or_create(
             unit=k102,
@@ -342,7 +348,8 @@ class Command(BaseCommand):
                 "last_confirmed_at": timezone.now(),
             },
         )
-        _attach_media(l_kololo, image_meta, ["interior-modern.jpg", "hero-kampala-apartment.jpg"])
+        ListingMedia.objects.filter(listing=l_kololo, storage_key__startswith="listings/demo/").delete()
+        _attach_media(l_kololo, image_meta, ["kampala-kololo-residence.jpg", "interior-modern.jpg", "kampala-bedroom-suite.jpg"])
 
         l_bukoto, _ = Listing.objects.get_or_create(
             unit=b101,
@@ -360,7 +367,8 @@ class Command(BaseCommand):
                 "last_confirmed_at": timezone.now(),
             },
         )
-        _attach_media(l_bukoto, image_meta, ["house-compound.jpg", "interior-modern.jpg"])
+        ListingMedia.objects.filter(listing=l_bukoto, storage_key__startswith="listings/demo/").delete()
+        _attach_media(l_bukoto, image_meta, ["house-compound.jpg", "kampala-bedroom-suite.jpg", "interior-modern.jpg"])
 
         # Approved Application on Unit K-102 so landlord can test 1-click "Create Tenancy"
         if not Application.objects.filter(unit=k102, applicant=tenant).exists():
