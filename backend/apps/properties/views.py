@@ -109,13 +109,22 @@ class PublicListingSearchView(generics.ListAPIView):
     serializer_class = ListingPublicSerializer
 
     def get_queryset(self):
+        params = self.request.query_params
+        if params.get("mine") in ("1", "true"):
+            if not self.request.user or not self.request.user.is_authenticated:
+                return Listing.objects.none()
+            return (
+                Listing.objects.filter(unit__property__in=get_accessible_properties(self.request.user))
+                .select_related("unit__property", "advertiser_user__profile")
+                .prefetch_related("media")
+                .order_by("-created_at")
+            )
         qs = (
             Listing.objects.filter(status=Listing.Status.PUBLISHED)
             .select_related("unit__property", "advertiser_user__profile")
             .prefetch_related("media")
             .order_by("-published_at", "-created_at")
         )
-        params = self.request.query_params
         if district := params.get("district"):
             qs = qs.filter(unit__property__district__iexact=district.strip())
         if neighbourhood := params.get("neighbourhood"):
@@ -258,12 +267,13 @@ class AdvertiserPublicProfileView(APIView):
         listings = Listing.objects.filter(
             advertiser_user=advertiser, status=Listing.Status.PUBLISHED
         ).select_related("unit__property", "advertiser_user__profile")
+        profile = getattr(advertiser, "profile", None)
         return Response(
             {
                 "user_id": str(advertiser.id),
-                "display_name": advertiser.profile.display_name,
-                "avatar_key": advertiser.profile.avatar_key,
-                "bio": advertiser.profile.bio,
+                "display_name": profile.display_name if profile else (advertiser.email or str(advertiser.id)),
+                "avatar_key": profile.avatar_key if profile else "",
+                "bio": profile.bio if profile else "",
                 "active_listings_count": listings.count(),
                 "listings": ListingPublicSerializer(listings, many=True).data,
             }

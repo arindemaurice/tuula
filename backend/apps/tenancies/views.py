@@ -14,6 +14,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.common.storage import store_private_document
 from apps.enquiries.models import Application
 from apps.finance.models import DepositRecord, FinancialEvent
@@ -72,6 +73,64 @@ class TenancyListView(generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return Tenancy.objects.none()
         return _get_accessible_tenancies(self.request.user)
+
+    @extend_schema(request=dict, responses={201: TenancySerializer})
+    def post(self, request, *args, **kwargs):
+        unit_id = request.data.get("unit")
+        tenant_email = (request.data.get("tenant_email") or "").strip().lower()
+        raw_start_date = request.data.get("start_date")
+        raw_end_date = request.data.get("end_date")
+
+        if not unit_id or not tenant_email or not raw_start_date:
+            raise ValidationError("unit, tenant_email, and start_date are required.")
+
+        unit = get_object_or_404(Unit.objects.select_related("property"), id=unit_id)
+        if not user_has_property_permission(request.user, unit.property, "tenancy.manage"):
+            raise PermissionDenied("Not authorised to create a tenancy for this property.")
+
+        tenant = User.objects.filter(email__iexact=tenant_email, is_active=True).first()
+        if not tenant:
+            raise ValidationError({"tenant_email": "No active registered user found with that email address."})
+
+        start_date = parse_date(str(raw_start_date))
+        if start_date is None:
+            raise ValidationError({"start_date": "Invalid date format. Use YYYY-MM-DD."})
+
+        parsed_end_date = None
+        if raw_end_date:
+            parsed_end_date = parse_date(str(raw_end_date))
+            if parsed_end_date is None:
+                raise ValidationError({"end_date": "Invalid date format. Use YYYY-MM-DD."})
+
+        try:
+            rent_amount = int(request.data.get("rent_amount", unit.default_rent_amount))
+            deposit_amount = int(request.data.get("deposit_amount", unit.default_deposit_amount))
+            due_day = int(request.data.get("due_day", 1))
+        except (TypeError, ValueError):
+            raise ValidationError("rent_amount, deposit_amount, and due_day must be integers.")
+
+        if rent_amount < 0 or deposit_amount < 0 or not (1 <= due_day <= 31):
+            raise ValidationError("Amounts must be non-negative and due_day must be between 1 and 31.")
+
+        try:
+            tenancy = activate_tenancy(
+                unit=unit,
+                lessor_organisation=unit.property.organisation,
+                primary_tenant=tenant,
+                start_date=start_date,
+                end_date=parsed_end_date,
+                rent_amount=rent_amount,
+                deposit_amount=deposit_amount,
+                rent_frequency=unit.rent_frequency,
+                due_day=due_day,
+                created_by=request.user,
+            )
+        except TenancyOverlapError as exc:
+            return Response({"detail": exc.messages[0]}, status=status.HTTP_409_CONFLICT)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages[0])
+
+        return Response(TenancySerializer(tenancy).data, status=status.HTTP_201_CREATED)
 
 
 class AcceptApplicationToTenancyView(APIView):
@@ -164,7 +223,7 @@ class AgreementDownloadView(APIView):
         ag = get_object_or_404(Agreement, id=ag_id, tenancy=tenancy)
         file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / ag.storage_key).resolve()
         root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
-        if not str(file_path).startswith(str(root_path)) or not file_path.exists():
+        if not file_path.is_relative_to(root_path) or not file_path.exists():
             return Response({"detail": "Agreement file not found."}, status=status.HTTP_404_NOT_FOUND)
         AuditEvent.objects.create(
             actor=request.user,

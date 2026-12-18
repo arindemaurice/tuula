@@ -3,13 +3,13 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.finance.models import Expense, FinancialEvent, RentCharge
 from apps.operations.models import MaintenanceRequest, Notification
-from apps.organisations.services import get_accessible_properties
+from apps.organisations.services import get_accessible_properties, user_has_property_permission
 from apps.properties.models import Unit
 from apps.tenancies.models import Tenancy
 
@@ -58,12 +58,13 @@ class MaintenanceUpdateStatusView(APIView):
     @extend_schema(request=dict, responses={200: MaintenanceRequestSerializer})
     def patch(self, request, pk):
         req = get_object_or_404(MaintenanceRequest, id=pk)
-        if not get_accessible_properties(request.user).filter(id=req.property_id).exists():
+        if not user_has_property_permission(request.user, req.property, "maintenance.manage"):
             raise PermissionDenied("Only authorised staff can update maintenance status.")
         new_status = request.data.get("status")
-        if new_status in MaintenanceRequest.Status.values:
-            req.status = new_status
-            req.save(update_fields=["status", "updated_at"])
+        if new_status not in MaintenanceRequest.Status.values:
+            raise ValidationError({"status": "Invalid maintenance status."})
+        req.status = new_status
+        req.save(update_fields=["status", "updated_at"])
         return Response(MaintenanceRequestSerializer(req).data)
 
 

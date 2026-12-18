@@ -1,5 +1,10 @@
 # Tuula Release Notes
 
+## v0.3.1-trial-and-security-hardening (2026-12-18)
+- **Trial Seed & Bundled Photos (`backend/`):** Added bundled Kampala images (`apps/common/seed_images/`), Render build copy step, and upgraded `seed_demo` to provision 4 verified trial accounts, 3 published listings with photos, an approved application (`K-102`), a vacant unit (`B-202`), and an active tenancy with rent charge (`N-201`).
+- **Security Hardening (`SEC-009`–`SEC-012`):** BFF proxy path sanitization & CSRF `Origin` checks, strict `DJANGO_SECRET_KEY` enforcement in staging/production, `Path.is_relative_to` on private downloads, and `maintenance.manage` RBAC + status validation.
+- **Bug Fixes & Direct Tenancy (`BUG-01`–`BUG-04`):** Fixed `?mine=1` listing filter, workspace API payload/list unwrapping (`unwrapList()`, `net_paid`, `read_at`, multipart agreement upload, `Payment.Method`, charges, expenses, grants), direct `POST /api/v1/tenancies/` creation, and renewed tenancy overlap rejection.
+
 ## v0.3.0-responsive-marketplace (2026-12-17)
 - **Responsive Marketplace & Gallery (`web/`):** Deep Navy / Electric Blue / Cyan design system, Kampala hero photography, horizontally scrollable category tiles, touch-swipe & zoomed lightbox gallery, sticky mobile enquiry bar, and recently viewed tracking.
 - **Three Separated Workspaces (`web/`):** Dedicated Business Owner (`/business`), Buyer/Tenant (`/tenant`), Central Administration (`/admin`), and Workspace Switcher (`/workspace`) routes.

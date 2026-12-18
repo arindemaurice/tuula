@@ -17,7 +17,7 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
-import { apiFetch, formatUGX, mediaUrl } from "@/lib/api";
+import { apiFetch, formatUGX, mediaUrl, unwrapList } from "@/lib/api";
 
 interface MeResponse {
   user_id: string;
@@ -106,11 +106,10 @@ interface TenancyItem {
 }
 
 interface BalanceData {
+  currency: string;
   total_charged: number;
-  total_paid: number;
+  net_paid: number;
   outstanding_balance: number;
-  charges: Array<{ id: string; period_label: string; due_date: string; amount_due: number; status: string }>;
-  payments: Array<{ id: string; amount: number; method: string; reference: string; status: string }>;
 }
 
 interface MaintenanceItem {
@@ -123,10 +122,13 @@ interface MaintenanceItem {
 
 interface GrantItem {
   id: string;
-  grantee_user: string;
-  role_code: string;
-  can_publish_listings: boolean;
-  status: string;
+  user_id: string;
+  organisation_id: string | null;
+  scope: string;
+  permissions: string[];
+  valid_from: string;
+  valid_to: string | null;
+  revoked_at: string | null;
 }
 
 type BusinessTab = "portfolio" | "enquiries" | "applications" | "tenancies" | "maintenance" | "profile";
@@ -139,9 +141,11 @@ export default function BusinessWorkspacePage() {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [properties, setProperties] = useState<PropertyItem[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
   const [units, setUnits] = useState<UnitItem[]>([]);
+  const [allUnits, setAllUnits] = useState<Array<UnitItem & { property_title: string }>>([]);
   const [listings, setListings] = useState<BusinessListingItem[]>([]);
   const [grants, setGrants] = useState<GrantItem[]>([]);
 
@@ -182,25 +186,40 @@ export default function BusinessWorkspacePage() {
 
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [paymentForm, setPaymentForm] = useState<Record<string, { amount: string; method: string; reference: string }>>({});
-  const [expenseForm, setExpenseForm] = useState({ category: "maintenance", amount: "", description: "" });
-  const [grantForm, setGrantForm] = useState({ grantee_user_id: "", role_code: "agent" });
+  const [agreementFiles, setAgreementFiles] = useState<Record<string, File | null>>({});
+  const [directTenancyForm, setDirectTenancyForm] = useState({
+    unit: "",
+    tenant_email: "",
+    start_date: new Date().toISOString().slice(0, 10),
+    end_date: "",
+    rent_amount: "",
+    deposit_amount: "",
+  });
+  const [expenseForm, setExpenseForm] = useState({
+    category: "maintenance",
+    amount: "",
+    incurred_on: new Date().toISOString().slice(0, 10),
+    payee: "",
+    notes: "",
+  });
+  const [grantForm, setGrantForm] = useState({ email: "", scope: "advertise" });
 
   const loadPropertyDetails = useCallback(async (propId: string) => {
     if (!propId) return;
     try {
       const [uRes, gRes] = await Promise.allSettled([
-        apiFetch<{ results: UnitItem[] }>(`/properties/${propId}/units/`),
-        apiFetch<{ results: GrantItem[] }>(`/properties/${propId}/grants/`),
+        apiFetch<UnitItem[] | { results?: UnitItem[] }>(`/properties/${propId}/units/`),
+        apiFetch<GrantItem[] | { results?: GrantItem[] }>(`/properties/${propId}/grants/`),
       ]);
       if (uRes.status === "fulfilled") {
-        const list = uRes.value.results || [];
+        const list = unwrapList(uRes.value);
         setUnits(list);
         if (list.length > 0) {
           setListingForm((prev) => ({ ...prev, unit: prev.unit || list[0].id }));
         }
       }
       if (gRes.status === "fulfilled") {
-        setGrants(gRes.value.results || []);
+        setGrants(unwrapList(gRes.value));
       }
     } catch {
       // ignore
@@ -213,40 +232,60 @@ export default function BusinessWorkspacePage() {
       const meData = await apiFetch<MeResponse>("/me/");
       setMe(meData);
       setAuthRequired(false);
+      if (meData.workspaces?.length > 0) {
+        setSelectedOrgId((prev) => prev || meData.workspaces[0].organisation_id);
+      }
 
       const [anRes, propRes, listRes, enqRes, vwRes, appRes, tenRes, mntRes] = await Promise.allSettled([
         apiFetch<AnalyticsResponse>("/analytics/landlord/"),
-        apiFetch<{ results: PropertyItem[] }>("/properties/"),
-        apiFetch<{ results: BusinessListingItem[] }>("/listings/?mine=1"),
-        apiFetch<{ results: EnquiryItem[] }>("/enquiries/"),
-        apiFetch<{ results: ViewingItem[] }>("/viewings/"),
-        apiFetch<{ results: ApplicationItem[] }>("/applications/"),
-        apiFetch<{ results: TenancyItem[] }>("/tenancies/"),
-        apiFetch<{ results: MaintenanceItem[] }>("/maintenance/"),
+        apiFetch<PropertyItem[] | { results?: PropertyItem[] }>("/properties/"),
+        apiFetch<BusinessListingItem[] | { results?: BusinessListingItem[] }>("/listings/?mine=1"),
+        apiFetch<EnquiryItem[] | { results?: EnquiryItem[] }>("/enquiries/"),
+        apiFetch<ViewingItem[] | { results?: ViewingItem[] }>("/viewings/"),
+        apiFetch<ApplicationItem[] | { results?: ApplicationItem[] }>("/applications/"),
+        apiFetch<TenancyItem[] | { results?: TenancyItem[] }>("/tenancies/"),
+        apiFetch<MaintenanceItem[] | { results?: MaintenanceItem[] }>("/maintenance/"),
       ]);
 
       if (anRes.status === "fulfilled") setAnalytics(anRes.value);
       if (propRes.status === "fulfilled") {
-        const pList = propRes.value.results || [];
+        const pList = unwrapList(propRes.value);
         setProperties(pList);
         if (pList.length > 0) {
           const targetId = selectedPropertyId || pList[0].id;
           setSelectedPropertyId(targetId);
           loadPropertyDetails(targetId);
+          const unitResults = await Promise.allSettled(
+            pList.map(async (p) => {
+              const ur = await apiFetch<UnitItem[] | { results?: UnitItem[] }>(`/properties/${p.id}/units/`);
+              return unwrapList(ur).map((u) => ({ ...u, property_title: p.title }));
+            })
+          );
+          const combined = unitResults.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+          setAllUnits(combined);
+          if (combined.length > 0) {
+            const firstVacant = combined.find((u) => u.occupancy_status === "vacant") || combined[0];
+            setDirectTenancyForm((prev) => ({
+              ...prev,
+              unit: prev.unit || firstVacant.id,
+              rent_amount: prev.rent_amount || String(firstVacant.default_rent_amount),
+              deposit_amount: prev.deposit_amount || String(firstVacant.default_rent_amount),
+            }));
+          }
         }
       }
       if (listRes.status === "fulfilled") {
-        const lList = listRes.value.results || [];
+        const lList = unwrapList(listRes.value);
         setListings(lList);
         if (lList.length > 0) {
           setPhotoUploadListingId((prev) => prev || lList[0].id);
         }
       }
-      if (enqRes.status === "fulfilled") setEnquiries(enqRes.value.results || []);
-      if (vwRes.status === "fulfilled") setViewings(vwRes.value.results || []);
-      if (appRes.status === "fulfilled") setApplications(appRes.value.results || []);
+      if (enqRes.status === "fulfilled") setEnquiries(unwrapList(enqRes.value));
+      if (vwRes.status === "fulfilled") setViewings(unwrapList(vwRes.value));
+      if (appRes.status === "fulfilled") setApplications(unwrapList(appRes.value));
       if (tenRes.status === "fulfilled") {
-        const tList = tenRes.value.results || [];
+        const tList = unwrapList(tenRes.value);
         setTenancies(tList);
         const balEntries = await Promise.all(
           tList.map(async (t) => {
@@ -264,7 +303,7 @@ export default function BusinessWorkspacePage() {
         }
         setBalances(map);
       }
-      if (mntRes.status === "fulfilled") setMaintenance(mntRes.value.results || []);
+      if (mntRes.status === "fulfilled") setMaintenance(unwrapList(mntRes.value));
     } catch {
       setAuthRequired(true);
     } finally {
@@ -289,10 +328,15 @@ export default function BusinessWorkspacePage() {
 
   async function handleCreateProperty(e: React.FormEvent) {
     e.preventDefault();
+    const orgId = selectedOrgId || me?.workspaces?.[0]?.organisation_id;
+    if (!orgId) {
+      setFeedback({ type: "error", text: "No active organisation workspace found for this account." });
+      return;
+    }
     await runAction(async () => {
       await apiFetch("/properties/", {
         method: "POST",
-        body: JSON.stringify({ ...propForm, owner_type: "individual" }),
+        body: JSON.stringify({ ...propForm, organisation: orgId }),
       });
       setPropForm({ title: "", property_type: "apartment", district: "Kampala", neighbourhood: "Ntinda", description: "" });
     }, "Property registered successfully.");
@@ -530,6 +574,13 @@ export default function BusinessWorkspacePage() {
                 <h2 style={{ fontSize: "1.05rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
                   <PlusCircle size={17} /> Register New Property
                 </h2>
+                {me && me.workspaces.length > 1 && (
+                  <select className="tuula-select" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
+                    {me.workspaces.map((w) => (
+                      <option key={w.organisation_id} value={w.organisation_id}>{w.display_name} ({w.org_type})</option>
+                    ))}
+                  </select>
+                )}
                 <input className="tuula-input" placeholder="Property title (e.g. Acacia Heights Apartments)" required value={propForm.title} onChange={(e) => setPropForm({ ...propForm, title: e.target.value })} />
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
                   <select className="tuula-select" value={propForm.property_type} onChange={(e) => setPropForm({ ...propForm, property_type: e.target.value })}>
@@ -779,6 +830,103 @@ export default function BusinessWorkspacePage() {
         {/* TAB 4: TENANCIES & FINANCE */}
         {tab === "tenancies" && (
           <div style={{ display: "grid", gap: "18px" }}>
+            {/* Direct Add Tenancy Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runAction(async () => {
+                  const payload: Record<string, unknown> = {
+                    unit: directTenancyForm.unit,
+                    tenant_email: directTenancyForm.tenant_email.trim(),
+                    start_date: directTenancyForm.start_date,
+                  };
+                  if (directTenancyForm.end_date) payload.end_date = directTenancyForm.end_date;
+                  if (directTenancyForm.rent_amount) payload.rent_amount = Number(directTenancyForm.rent_amount);
+                  if (directTenancyForm.deposit_amount) payload.deposit_amount = Number(directTenancyForm.deposit_amount);
+                  await apiFetch("/tenancies/", {
+                    method: "POST",
+                    body: JSON.stringify(payload),
+                  });
+                  setDirectTenancyForm((p) => ({ ...p, tenant_email: "", end_date: "" }));
+                }, "Tenancy activated and unit marked occupied.");
+              }}
+              className="tuula-card"
+              style={{ padding: "20px", display: "grid", gap: "12px" }}
+            >
+              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+                <PlusCircle size={17} /> Add Tenancy Directly
+              </h2>
+              <p className="tuula-muted" style={{ fontSize: "0.84rem" }}>
+                Assign a registered Tuula tenant directly to a vacant unit. Overlapping active or renewed tenancies are automatically rejected.
+              </p>
+              <div className="tuula-grid tuula-grid-3">
+                <select
+                  className="tuula-select"
+                  required
+                  value={directTenancyForm.unit}
+                  onChange={(e) => {
+                    const selected = allUnits.find((u) => u.id === e.target.value);
+                    setDirectTenancyForm((p) => ({
+                      ...p,
+                      unit: e.target.value,
+                      rent_amount: selected ? String(selected.default_rent_amount) : p.rent_amount,
+                      deposit_amount: selected ? String(selected.default_rent_amount) : p.deposit_amount,
+                    }));
+                  }}
+                >
+                  <option value="">Select unit...</option>
+                  {allUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.property_title} — {u.unit_code} ({u.occupancy_status})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="tuula-input"
+                  type="email"
+                  required
+                  placeholder="Tenant registered email"
+                  value={directTenancyForm.tenant_email}
+                  onChange={(e) => setDirectTenancyForm({ ...directTenancyForm, tenant_email: e.target.value })}
+                />
+                <input
+                  className="tuula-input"
+                  type="date"
+                  required
+                  value={directTenancyForm.start_date}
+                  onChange={(e) => setDirectTenancyForm({ ...directTenancyForm, start_date: e.target.value })}
+                />
+              </div>
+              <div className="tuula-grid tuula-grid-3">
+                <input
+                  className="tuula-input"
+                  type="date"
+                  placeholder="End date (optional)"
+                  value={directTenancyForm.end_date}
+                  onChange={(e) => setDirectTenancyForm({ ...directTenancyForm, end_date: e.target.value })}
+                />
+                <input
+                  className="tuula-input"
+                  type="number"
+                  min={0}
+                  placeholder="Monthly Rent (UGX)"
+                  value={directTenancyForm.rent_amount}
+                  onChange={(e) => setDirectTenancyForm({ ...directTenancyForm, rent_amount: e.target.value })}
+                />
+                <input
+                  className="tuula-input"
+                  type="number"
+                  min={0}
+                  placeholder="Security Deposit (UGX)"
+                  value={directTenancyForm.deposit_amount}
+                  onChange={(e) => setDirectTenancyForm({ ...directTenancyForm, deposit_amount: e.target.value })}
+                />
+              </div>
+              <button type="submit" className="tuula-btn tuula-btn-primary" style={{ justifySelf: "start" }} disabled={!directTenancyForm.unit || !directTenancyForm.tenant_email}>
+                Add & Activate Tenancy
+              </button>
+            </form>
+
             {tenancies.length === 0 ? (
               <div className="tuula-card" style={{ padding: "24px" }}>
                 <p className="tuula-muted">No active or historical tenancies yet.</p>
@@ -786,7 +934,8 @@ export default function BusinessWorkspacePage() {
             ) : (
               tenancies.map((t) => {
                 const bal = balances[t.id];
-                const pf = paymentForm[t.id] || { amount: String(t.rent_amount), method: "mobile_money", reference: "" };
+                const pf = paymentForm[t.id] || { amount: String(t.rent_amount), method: "mtn_momo", reference: "" };
+                const agFile = agreementFiles[t.id] || null;
                 return (
                   <div key={t.id} className="tuula-card" style={{ padding: "20px", display: "grid", gap: "14px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
@@ -797,10 +946,28 @@ export default function BusinessWorkspacePage() {
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                        <button type="button" className="tuula-btn tuula-btn-secondary" style={{ padding: "6px 12px", fontSize: "0.8rem" }} onClick={() => runAction(() => apiFetch(`/tenancies/${t.id}/agreements/`, { method: "POST", body: JSON.stringify({ title: `${t.property_title} Agreement` }) }), "Agreement version created.")}>
-                          Generate Agreement
-                        </button>
-                        <button type="button" className="tuula-btn tuula-btn-secondary" style={{ padding: "6px 12px", fontSize: "0.8rem" }} onClick={() => runAction(() => apiFetch(`/tenancies/${t.id}/charges/`, { method: "POST", body: JSON.stringify({ period_label: new Date().toISOString().slice(0, 7), due_date: new Date().toISOString().slice(0, 10), amount_due: t.rent_amount }) }), "Rent charge added.")}>
+                        <button
+                          type="button"
+                          className="tuula-btn tuula-btn-secondary"
+                          style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+                          onClick={() => {
+                            const now = new Date();
+                            const periodStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+                            const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+                            runAction(
+                              () => apiFetch(`/tenancies/${t.id}/charges/`, {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  period_start: periodStart,
+                                  period_end: periodEnd,
+                                  due_date: now.toISOString().slice(0, 10),
+                                  amount: t.rent_amount,
+                                }),
+                              }),
+                              "Rent charge added."
+                            );
+                          }}
+                        >
                           Post Monthly Charge
                         </button>
                       </div>
@@ -809,17 +976,54 @@ export default function BusinessWorkspacePage() {
                     {bal && (
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "10px", background: "var(--tuula-surface-soft)", padding: "12px", borderRadius: "10px" }}>
                         <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Charged</span><div style={{ fontWeight: 700 }}>{formatUGX(bal.total_charged)}</div></div>
-                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Paid</span><div style={{ fontWeight: 700, color: "var(--tuula-verified)" }}>{formatUGX(bal.total_paid)}</div></div>
+                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Net Paid</span><div style={{ fontWeight: 700, color: "var(--tuula-verified)" }}>{formatUGX(bal.net_paid)}</div></div>
                         <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Outstanding</span><div style={{ fontWeight: 700, color: bal.outstanding_balance > 0 ? "var(--tuula-warning)" : "var(--tuula-ink)" }}>{formatUGX(bal.outstanding_balance)}</div></div>
                       </div>
                     )}
 
+                    {/* Agreement Upload & Downloads */}
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                      <input
+                        className="tuula-input"
+                        style={{ maxWidth: "240px" }}
+                        type="file"
+                        accept=".pdf,image/png,image/jpeg"
+                        onChange={(e) => setAgreementFiles({ ...agreementFiles, [t.id]: e.target.files?.[0] || null })}
+                      />
+                      <button
+                        type="button"
+                        className="tuula-btn tuula-btn-secondary"
+                        disabled={!agFile}
+                        style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+                        onClick={() => runAction(async () => {
+                          if (!agFile) return;
+                          const fd = new FormData();
+                          fd.append("file", agFile);
+                          await apiFetch(`/tenancies/${t.id}/agreements/`, { method: "POST", body: fd });
+                          setAgreementFiles({ ...agreementFiles, [t.id]: null });
+                        }, "Agreement document uploaded.")}
+                      >
+                        Upload Agreement
+                      </button>
+                      {t.agreements.map((ag) => (
+                        <a
+                          key={ag.id}
+                          href={`/api/proxy/tenancies/${t.id}/agreements/${ag.id}/download/`}
+                          className="tuula-btn tuula-btn-secondary"
+                          style={{ padding: "6px 10px", fontSize: "0.78rem" }}
+                        >
+                          Download v{ag.version}
+                        </a>
+                      ))}
+                    </div>
+
                     {/* Record Manual Payment */}
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                       <input className="tuula-input" style={{ maxWidth: "160px" }} type="number" value={pf.amount} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, amount: e.target.value } })} placeholder="Amount UGX" />
-                      <select className="tuula-select" style={{ maxWidth: "160px" }} value={pf.method} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, method: e.target.value } })}>
-                        <option value="mobile_money">Mobile Money</option>
-                        <option value="bank_transfer">Bank Transfer</option>
+                      <select className="tuula-select" style={{ maxWidth: "185px" }} value={pf.method} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, method: e.target.value } })}>
+                        <option value="mtn_momo">MTN Mobile Money</option>
+                        <option value="airtel_money">Airtel Money</option>
+                        <option value="bank">Bank Transfer</option>
                         <option value="cash">Cash</option>
                       </select>
                       <input className="tuula-input" style={{ maxWidth: "220px" }} value={pf.reference} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, reference: e.target.value } })} placeholder="Payment reference (MTN/Airtel/Bank)" />
@@ -844,13 +1048,31 @@ export default function BusinessWorkspacePage() {
 
             {/* Record Property Expense */}
             {selectedPropertyId && (
-              <div className="tuula-card" style={{ padding: "20px" }}>
-                <h3 style={{ fontWeight: 700, marginBottom: "10px" }}>Record Property Expense</h3>
+              <div className="tuula-card" style={{ padding: "20px", display: "grid", gap: "10px" }}>
+                <h3 style={{ fontWeight: 700 }}>Record Property Expense</h3>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <input className="tuula-input" style={{ maxWidth: "180px" }} placeholder="Category" value={expenseForm.category} onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })} />
-                  <input className="tuula-input" style={{ maxWidth: "160px" }} type="number" placeholder="Amount UGX" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
-                  <input className="tuula-input" style={{ flex: 1, minWidth: "200px" }} placeholder="Description" value={expenseForm.description} onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })} />
-                  <button type="button" className="tuula-btn tuula-btn-secondary" onClick={() => runAction(() => apiFetch(`/properties/${selectedPropertyId}/expenses/`, { method: "POST", body: JSON.stringify({ ...expenseForm, amount: Number(expenseForm.amount || 0) }) }), "Property expense recorded.")}>
+                  <input className="tuula-input" style={{ maxWidth: "150px" }} placeholder="Category" value={expenseForm.category} onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })} />
+                  <input className="tuula-input" style={{ maxWidth: "140px" }} type="number" placeholder="Amount UGX" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
+                  <input className="tuula-input" style={{ maxWidth: "155px" }} type="date" value={expenseForm.incurred_on} onChange={(e) => setExpenseForm({ ...expenseForm, incurred_on: e.target.value })} />
+                  <input className="tuula-input" style={{ maxWidth: "170px" }} placeholder="Payee" value={expenseForm.payee} onChange={(e) => setExpenseForm({ ...expenseForm, payee: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: 1, minWidth: "180px" }} placeholder="Notes" value={expenseForm.notes} onChange={(e) => setExpenseForm({ ...expenseForm, notes: e.target.value })} />
+                  <button
+                    type="button"
+                    className="tuula-btn tuula-btn-secondary"
+                    onClick={() => runAction(async () => {
+                      await apiFetch(`/properties/${selectedPropertyId}/expenses/`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                          category: expenseForm.category,
+                          amount: Number(expenseForm.amount || 0),
+                          incurred_on: expenseForm.incurred_on,
+                          payee: expenseForm.payee,
+                          notes: expenseForm.notes,
+                        }),
+                      });
+                      setExpenseForm((p) => ({ ...p, amount: "", payee: "", notes: "" }));
+                    }, "Property expense recorded.")}
+                  >
                     Save Expense
                   </button>
                 </div>
@@ -919,13 +1141,23 @@ export default function BusinessWorkspacePage() {
               {selectedPropertyId ? (
                 <>
                   <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
-                    <input className="tuula-input" placeholder="Agent/Caretaker User UUID" value={grantForm.grantee_user_id} onChange={(e) => setGrantForm({ ...grantForm, grantee_user_id: e.target.value })} />
-                    <select className="tuula-select" style={{ maxWidth: "150px" }} value={grantForm.role_code} onChange={(e) => setGrantForm({ ...grantForm, role_code: e.target.value })}>
-                      <option value="agent">Authorised Agent</option>
-                      <option value="property_manager">Property Manager</option>
-                      <option value="caretaker">Caretaker</option>
+                    <input className="tuula-input" type="email" placeholder="Agent/Caretaker email" value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })} />
+                    <select className="tuula-select" style={{ maxWidth: "170px" }} value={grantForm.scope} onChange={(e) => setGrantForm({ ...grantForm, scope: e.target.value })}>
+                      <option value="advertise">Advertise (listing.manage)</option>
+                      <option value="manage">Property Management</option>
                     </select>
-                    <button type="button" className="tuula-btn tuula-btn-primary" onClick={() => runAction(() => apiFetch(`/properties/${selectedPropertyId}/grants/`, { method: "POST", body: JSON.stringify({ grantee_user_id: grantForm.grantee_user_id, role_code: grantForm.role_code, can_publish_listings: true }) }), "Authority grant issued.")}>
+                    <button
+                      type="button"
+                      className="tuula-btn tuula-btn-primary"
+                      onClick={() => runAction(async () => {
+                        const perms = grantForm.scope === "manage" ? ["listing.manage", "viewing.manage", "maintenance.manage"] : ["listing.manage"];
+                        await apiFetch(`/properties/${selectedPropertyId}/grants/`, {
+                          method: "POST",
+                          body: JSON.stringify({ email: grantForm.email.trim(), scope: grantForm.scope, permissions: perms }),
+                        });
+                        setGrantForm({ email: "", scope: "advertise" });
+                      }, "Authority grant issued.")}
+                    >
                       Grant Authority
                     </button>
                   </div>
@@ -935,8 +1167,8 @@ export default function BusinessWorkspacePage() {
                     <div style={{ display: "grid", gap: "8px" }}>
                       {grants.map((g) => (
                         <div key={g.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "8px 12px", fontSize: "0.85rem" }}>
-                          <span>{g.role_code} • {g.status}</span>
-                          {g.status === "active" && (
+                          <span>{g.scope} ({g.permissions?.join(", ") || "listing.manage"}) • {g.revoked_at ? "revoked" : "active"}</span>
+                          {!g.revoked_at && (
                             <button type="button" className="tuula-btn tuula-btn-danger" style={{ padding: "4px 10px", fontSize: "0.78rem" }} onClick={() => runAction(() => apiFetch(`/properties/${selectedPropertyId}/grants/${g.id}/revoke/`, { method: "POST" }), "Authority grant revoked.")}>
                               Revoke
                             </button>

@@ -14,7 +14,7 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
-import { apiFetch, formatUGX, ListingItem, mediaUrl, PaginatedResponse } from "@/lib/api";
+import { apiFetch, formatUGX, ListingItem, mediaUrl, PaginatedResponse, unwrapList } from "@/lib/api";
 
 interface MeResponse {
   user_id: string;
@@ -79,10 +79,10 @@ interface TenancyItem {
 }
 
 interface BalanceData {
+  currency: string;
   total_charged: number;
-  total_paid: number;
+  net_paid: number;
   outstanding_balance: number;
-  payments: Array<{ id: string; amount: number; method: string; reference: string; status: string }>;
 }
 
 interface MaintenanceItem {
@@ -97,7 +97,7 @@ interface NotificationItem {
   id: string;
   title: string;
   body: string;
-  is_read: boolean;
+  read_at: string | null;
 }
 
 interface SessionItem {
@@ -153,27 +153,27 @@ export default function TenantWorkspacePage() {
 
       const [recRes, savRes, enqRes, vwRes, appRes, tenRes, mntRes, notRes, sesRes] = await Promise.allSettled([
         apiFetch<PaginatedResponse<ListingItem>>("/listings/?limit=6"),
-        apiFetch<{ results: SavedItem[] }>("/me/saved-listings/"),
-        apiFetch<{ results: EnquiryItem[] }>("/enquiries/"),
-        apiFetch<{ results: ViewingItem[] }>("/viewings/"),
-        apiFetch<{ results: ApplicationItem[] }>("/applications/"),
-        apiFetch<{ results: TenancyItem[] }>("/tenancies/"),
-        apiFetch<{ results: MaintenanceItem[] }>("/maintenance/"),
-        apiFetch<{ results: NotificationItem[] }>("/notifications/"),
-        apiFetch<{ results: SessionItem[] }>("/auth/sessions/"),
+        apiFetch<SavedItem[] | { results?: SavedItem[] }>("/me/saved-listings/"),
+        apiFetch<EnquiryItem[] | { results?: EnquiryItem[] }>("/enquiries/"),
+        apiFetch<ViewingItem[] | { results?: ViewingItem[] }>("/viewings/"),
+        apiFetch<ApplicationItem[] | { results?: ApplicationItem[] }>("/applications/"),
+        apiFetch<TenancyItem[] | { results?: TenancyItem[] }>("/tenancies/"),
+        apiFetch<MaintenanceItem[] | { results?: MaintenanceItem[] }>("/maintenance/"),
+        apiFetch<NotificationItem[] | { results?: NotificationItem[] }>("/notifications/"),
+        apiFetch<SessionItem[] | { results?: SessionItem[] }>("/auth/sessions/"),
       ]);
 
-      if (recRes.status === "fulfilled") setRecommended(recRes.value.results || []);
-      if (savRes.status === "fulfilled") setSaved(savRes.value.results || []);
-      if (enqRes.status === "fulfilled") setEnquiries(enqRes.value.results || []);
-      if (vwRes.status === "fulfilled") setViewings(vwRes.value.results || []);
+      if (recRes.status === "fulfilled") setRecommended(unwrapList(recRes.value));
+      if (savRes.status === "fulfilled") setSaved(unwrapList(savRes.value));
+      if (enqRes.status === "fulfilled") setEnquiries(unwrapList(enqRes.value));
+      if (vwRes.status === "fulfilled") setViewings(unwrapList(vwRes.value));
       if (appRes.status === "fulfilled") {
-        const apps = appRes.value.results || [];
+        const apps = unwrapList(appRes.value);
         setApplications(apps);
         if (apps.length > 0) setDocAppId((prev) => prev || apps[0].id);
       }
       if (tenRes.status === "fulfilled") {
-        const tList = tenRes.value.results || [];
+        const tList = unwrapList(tenRes.value);
         setTenancies(tList);
         if (tList.length > 0) {
           setMaintForm((p) => ({ ...p, tenancy_id: p.tenancy_id || tList[0].id }));
@@ -194,9 +194,9 @@ export default function TenantWorkspacePage() {
         }
         setBalances(map);
       }
-      if (mntRes.status === "fulfilled") setMaintenance(mntRes.value.results || []);
-      if (notRes.status === "fulfilled") setNotifications(notRes.value.results || []);
-      if (sesRes.status === "fulfilled") setSessions(sesRes.value.results || []);
+      if (mntRes.status === "fulfilled") setMaintenance(unwrapList(mntRes.value));
+      if (notRes.status === "fulfilled") setNotifications(unwrapList(notRes.value));
+      if (sesRes.status === "fulfilled") setSessions(unwrapList(sesRes.value));
     } catch {
       setAuthRequired(true);
     } finally {
@@ -248,7 +248,7 @@ export default function TenantWorkspacePage() {
     );
   }
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = notifications.filter((n) => !n.read_at).length;
 
   return (
     <div>
@@ -595,7 +595,7 @@ export default function TenantWorkspacePage() {
                     {bal && (
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", background: "var(--tuula-surface-soft)", padding: "12px", borderRadius: "10px" }}>
                         <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Charged</span><div style={{ fontWeight: 700 }}>{formatUGX(bal.total_charged)}</div></div>
-                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Paid</span><div style={{ fontWeight: 700, color: "var(--tuula-verified)" }}>{formatUGX(bal.total_paid)}</div></div>
+                        <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Net Paid</span><div style={{ fontWeight: 700, color: "var(--tuula-verified)" }}>{formatUGX(bal.net_paid)}</div></div>
                         <div><span className="tuula-muted" style={{ fontSize: "0.78rem" }}>Balance</span><div style={{ fontWeight: 700 }}>{formatUGX(bal.outstanding_balance)}</div></div>
                       </div>
                     )}
@@ -669,10 +669,10 @@ export default function TenantWorkspacePage() {
               ) : (
                 <div style={{ display: "grid", gap: "8px" }}>
                   {notifications.map((n) => (
-                    <div key={n.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "10px", background: n.is_read ? "transparent" : "rgba(29,99,237,0.06)" }}>
+                    <div key={n.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "8px", padding: "10px", background: n.read_at ? "transparent" : "rgba(29,99,237,0.06)" }}>
                       <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>{n.title}</div>
                       <div className="tuula-muted" style={{ fontSize: "0.84rem", marginBottom: "6px" }}>{n.body}</div>
-                      {!n.is_read && (
+                      {!n.read_at && (
                         <button type="button" className="tuula-btn tuula-btn-secondary" style={{ padding: "4px 10px", fontSize: "0.75rem" }} onClick={() => runAction(() => apiFetch(`/notifications/${n.id}/read/`, { method: "POST" }), "Marked as read.")}>
                           Mark Read
                         </button>

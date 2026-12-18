@@ -3,15 +3,22 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DJANGO_ENV = os.environ.get("DJANGO_ENV", "local")
 DEBUG = os.environ.get("DJANGO_DEBUG", "True" if DJANGO_ENV == "local" else "False").lower() in ("1", "true", "yes")
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "dev-only-insecure-key-do-not-use-in-production-tuula-2026",
-)
+_DEV_SECRET_FALLBACK = "dev-only-insecure-key-do-not-use-in-production-tuula-2026"
+_env_secret_key = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if DJANGO_ENV in ("staging", "production"):
+    if not _env_secret_key or _env_secret_key == _DEV_SECRET_FALLBACK:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be set to a strong, unique value in staging and production."
+        )
+    SECRET_KEY = _env_secret_key
+else:
+    SECRET_KEY = _env_secret_key or _DEV_SECRET_FALLBACK
 
 ALLOWED_HOSTS = [
     h.strip()

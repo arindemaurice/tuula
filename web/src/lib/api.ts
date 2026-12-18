@@ -49,6 +49,11 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+export function unwrapList<T>(data: T[] | { results?: T[] } | null | undefined): T[] {
+  if (Array.isArray(data)) return data;
+  return data?.results ?? [];
+}
+
 export function formatUGX(amount: number): string {
   return `UGX ${new Intl.NumberFormat("en-UG").format(amount)}`;
 }

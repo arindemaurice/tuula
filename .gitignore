@@ -23,6 +23,8 @@ db.sqlite3
 !.env.example
 *.pem
 *.key
+passwords.md
+password.md
 
 # Node / Next.js
 node_modules/

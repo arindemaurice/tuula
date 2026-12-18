@@ -33,7 +33,10 @@ def activate_tenancy(
     if end_date and end_date < start_date:
         raise ValidationError("Tenancy end_date cannot be before start_date.")
 
-    active_qs = Tenancy.objects.filter(unit=locked_unit, status=Tenancy.Status.ACTIVE)
+    active_qs = Tenancy.objects.filter(
+        unit=locked_unit,
+        status__in=[Tenancy.Status.ACTIVE, Tenancy.Status.RENEWED],
+    )
     if end_date is None:
         overlap_exists = active_qs.filter(Q(end_date__isnull=True) | Q(end_date__gte=start_date)).exists()
     else:

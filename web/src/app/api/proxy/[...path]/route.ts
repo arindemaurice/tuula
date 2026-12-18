@@ -19,6 +19,39 @@ async function forwardRequest(req: NextRequest, targetPath: string, accessToken?
 
 async function handleProxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
+
+  // Reject path traversal, encoded separators, or unexpected schemes
+  for (const seg of path) {
+    const lower = seg.toLowerCase();
+    if (
+      !seg ||
+      seg === "." ||
+      seg === ".." ||
+      seg.includes("\\") ||
+      seg.includes("@") ||
+      seg.includes("://") ||
+      lower.includes("%2e") ||
+      lower.includes("%2f")
+    ) {
+      return NextResponse.json({ detail: "Invalid proxy path segment." }, { status: 400 });
+    }
+  }
+
+  // Same-origin CSRF check on mutating requests when Origin header is present
+  const isMutating = ["POST", "PATCH", "PUT", "DELETE"].includes(req.method);
+  if (isMutating) {
+    const origin = req.headers.get("origin");
+    if (origin) {
+      try {
+        if (new URL(origin).host !== req.nextUrl.host) {
+          return NextResponse.json({ detail: "Cross-origin request rejected." }, { status: 403 });
+        }
+      } catch {
+        return NextResponse.json({ detail: "Invalid Origin header." }, { status: 403 });
+      }
+    }
+  }
+
   const search = req.nextUrl.search;
   const cleanPath = `${path.join("/")}/${search}`.replace(/\/+\?/, "/?").replace(/\/+$/, "/");
 

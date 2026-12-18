@@ -1,5 +1,12 @@
 # Tuula Work Log
 
+## 2026-12-18 — Trial Photos & Verified Accounts, Cybersecurity Audit (`SEC-009`–`SEC-012`), Bug Fixes (`BUG-01`–`BUG-04`) & Direct Tenancy Creation
+- Added `passwords.md` / `password.md` to `.gitignore`, bundled 3 Kampala property images in `backend/apps/common/seed_images/`, and updated `render.yaml` to copy them to `media/listings/demo/` during build.
+- Upgraded `seed_demo.py` (no hardcoded trial passwords) and seeded both local SQLite and Neon staging (`cool-frost-37836692`) with 4 verified trial accounts (`admin`, `landlord`, `agent`, `tenant`), 3 properties, 5 units, 3 published listings with photos, approved application `K-102`, vacant unit `B-202`, and active tenancy `N-201` with pending `RentCharge`. Wrote local gitignored `passwords.md`.
+- Fixed `SEC-009` (BFF proxy path sanitization + CSRF `Origin` checks), `SEC-010` (strict `DJANGO_SECRET_KEY` required in staging/production), `SEC-011` (`Path.is_relative_to`), and `SEC-012` (`maintenance.manage` RBAC + `400` invalid status).
+- Fixed `BUG-01` (`?mine=1` + missing `UserProfile` guard), `BUG-02` (`unwrapList()`, `net_paid`, `read_at`, aligned payloads & multipart agreement upload), `BUG-03` (direct `POST /api/v1/tenancies/` + UI form), and `BUG-04` (overlap check includes `renewed` tenancies).
+- Posted findings to GitHub Issues `#22`–`#25` and verified `30/30` `pytest`, `0` OpenAPI errors, `pip check` clean, `npm audit --omit=dev` (`0` vulns), `tsc --noEmit`, `next build` (`16` routes), and `flutter test` (`1/1`).
+
 ## 2026-12-17 — Responsive Marketplace Redesign & Three-Workspace Separation (Direct on `main`)
 - Updated `web/src/styles/tokens.css`, `Navbar.tsx`, `PropertyCard.tsx`, `page.tsx`, and `listings/[id]/page.tsx` to Deep Navy (`#0F2544`), Electric Blue (`#1D63ED`), Cyan (`#06B6D4`), and Soft Grey (`#F4F6F9`) with responsive mobile-first layouts (`360px`–`1440px`), zero horizontal overflow, sticky mobile enquiry bar, touch-swipe image gallery, full-screen lightbox with zoom, and Kampala photography (`web/public/images/`).
 - Separated the three core workspaces: Business Owner (`/business`), Buyer/Tenant (`/tenant`), Central Administration (`/admin` & `/moderation`), and Workspace Switcher (`/workspace`).

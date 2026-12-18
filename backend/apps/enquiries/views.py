@@ -224,7 +224,7 @@ class ApplicationDocumentDownloadView(APIView):
         doc = get_object_or_404(ApplicationDocument, id=doc_id, application=app)
         file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / doc.storage_key).resolve()
         root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
-        if not str(file_path).startswith(str(root_path)) or not file_path.exists():
+        if not file_path.is_relative_to(root_path) or not file_path.exists():
             return Response({"detail": "Document file not found."}, status=status.HTTP_404_NOT_FOUND)
         AuditEvent.objects.create(
             actor=request.user,

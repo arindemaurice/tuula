@@ -1,6 +1,6 @@
 # Tuula Security Findings
 
-**Last updated:** 2026-12-16 (Pentest & Hardening Pass)
+**Last updated:** 2026-12-18 (Trial Data, Cybersecurity Audit & Hardening Pass)
 
 | Finding ID | Severity | Component | Description | Evidence / Retest | Status |
 |---|---|---|---|---|---|
@@ -12,3 +12,7 @@
 | `SEC-006` | Medium | `backend/tuula_config/settings.py`, `properties/views.py` | `DEBUG` defaulted to `True` even when `DJANGO_ENV` was non-local; `AdvertiserPublicProfileView` returned `200` for suspended users. | `DEBUG` now defaults to `False` when `DJANGO_ENV != "local"`; suspended profiles return `404`. | **Resolved** |
 | `SEC-007` | Medium | `web/src/lib/api.ts`, `web/src/app/api/` | Web client stored JWT access/refresh tokens in `localStorage`. | Implemented Next.js HttpOnly `SameSite=Lax` BFF cookies (`/api/auth/*` + `/api/proxy/[...path]`) with automatic refresh; zero `localStorage` tokens; verified via `tsc --noEmit && next build`. | **Resolved** |
 | `SEC-008` | Medium | `backend/apps/accounts/` | `TokenRefreshView` uses default `simplejwt` check (`is_active`) rather than also checking `user.status == "active"`; password reset endpoints missing. | Implemented `TuulaTokenRefreshView`, `PasswordResetRequestView`, and `PasswordResetConfirmView` (revokes all outstanding tokens); verified in `test_stage20_hardening_and_appeals.py`. | **Resolved** |
+| `SEC-009` | Medium | `web/src/app/api/proxy/[...path]/route.ts` | Next.js BFF proxy lacked explicit path traversal/encoded separator rejection and same-origin `Origin` CSRF checks on mutating requests. | Added segment sanitization (`400`) and same-origin `Origin` validation (`403`); tracked in GitHub Issue `#22`. | **Resolved** |
+| `SEC-010` | High | `backend/tuula_config/settings.py` | `SECRET_KEY` fell back to a hardcoded dev string when `DJANGO_ENV` was `staging` or `production`. | Raises `ImproperlyConfigured` if missing or equals dev fallback in staging/production; verified in `test_sec010_rejects_missing_or_fallback_secret_key` (Issue `#23`). | **Resolved** |
+| `SEC-011` | Medium | `backend/apps/tenancies/views.py`, `enquiries/views.py` | Private download views used `str(file_path).startswith(str(root_path))` (sibling-prefix bypass risk). | Replaced with `Path.is_relative_to(root_path)`; verified in `test_sec011_is_relative_to_blocks_sibling_prefix_traversal` (Issue `#24`). | **Resolved** |
+| `SEC-012` | Medium | `backend/apps/operations/ops_views.py` | `MaintenanceUpdateStatusView` lacked `maintenance.manage` permission check and silently returned `200 OK` on invalid statuses. | Enforced `user_has_property_permission(..., "maintenance.manage")` (`403`) and `ValidationError` (`400`); verified in `test_sec012_bug01_bug03_bug04_rbac_mine_and_direct_tenancy` (Issue `#24`). | **Resolved** |
