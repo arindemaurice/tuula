@@ -76,11 +76,44 @@ html,
 body {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+code,
+pre {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tuula-container,
+.tuula-card,
+.tuula-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tuula-form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tuula-form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 :focus-visible {
@@ -271,7 +304,9 @@ a.tuula-card {
 @media (max-width: 640px) {
   .tuula-grid-4,
   .tuula-grid-3,
-  .tuula-grid-2 {
+  .tuula-grid-2,
+  .tuula-form-row-3,
+  .tuula-form-row-2 {
     grid-template-columns: 1fr;
   }
 }
@@ -307,12 +342,18 @@ a.tuula-card {
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .tuula-desktop-only {
     display: none !important;
   }
   .tuula-mobile-only {
     display: inline-flex !important;
+  }
+}
+
+@media (max-width: 768px) {
+  main {
+    padding-bottom: 96px !important;
   }
   .tuula-sticky-mobile-bar {
     display: flex;

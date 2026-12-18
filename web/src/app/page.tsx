@@ -143,7 +143,7 @@ export default function DiscoveryPage() {
             style={{
               padding: 16,
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))",
               gap: 10,
               alignItems: "end",
               color: "var(--text-primary)",
@@ -337,7 +337,7 @@ export default function DiscoveryPage() {
             </div>
           ) : (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(295px, 1fr))", gap: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
                 {listings.map((item) => (
                   <PropertyCard key={item.id} listing={item} />
                 ))}
@@ -425,7 +425,7 @@ export default function DiscoveryPage() {
         )}
 
         {/* How Tuula Works + Tenant & Landlord Benefits */}
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20, marginBottom: 24 }}>
+        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(290px, 100%), 1fr))", gap: 20, marginBottom: 24 }}>
           <div
             className="tuula-card"
             style={{

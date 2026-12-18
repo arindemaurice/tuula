@@ -582,7 +582,7 @@ export default function BusinessWorkspacePage() {
                   </select>
                 )}
                 <input className="tuula-input" placeholder="Property title (e.g. Acacia Heights Apartments)" required value={propForm.title} onChange={(e) => setPropForm({ ...propForm, title: e.target.value })} />
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div className="tuula-form-row-2">
                   <select className="tuula-select" value={propForm.property_type} onChange={(e) => setPropForm({ ...propForm, property_type: e.target.value })}>
                     <option value="apartment">Apartment</option>
                     <option value="muzigo">Muzigo</option>
@@ -607,7 +607,7 @@ export default function BusinessWorkspacePage() {
                       <option key={p.id} value={p.id}>{p.title} ({p.neighbourhood})</option>
                     ))}
                   </select>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
+                  <div className="tuula-form-row-3">
                     <input className="tuula-input" placeholder="Unit code (A1)" required value={unitForm.unit_code} onChange={(e) => setUnitForm({ ...unitForm, unit_code: e.target.value })} />
                     <input className="tuula-input" type="number" placeholder="Beds" value={unitForm.bedrooms} onChange={(e) => setUnitForm({ ...unitForm, bedrooms: e.target.value })} />
                     <input className="tuula-input" type="number" placeholder="Default UGX" value={unitForm.default_rent_amount} onChange={(e) => setUnitForm({ ...unitForm, default_rent_amount: e.target.value })} />
@@ -624,7 +624,7 @@ export default function BusinessWorkspacePage() {
                     ))}
                   </select>
                   <input className="tuula-input" placeholder="Listing headline" required value={listingForm.headline} onChange={(e) => setListingForm({ ...listingForm, headline: e.target.value })} />
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
+                  <div className="tuula-form-row-3">
                     <input className="tuula-input" type="number" placeholder="Rent UGX" required value={listingForm.rent_amount} onChange={(e) => setListingForm({ ...listingForm, rent_amount: e.target.value })} />
                     <input className="tuula-input" type="number" placeholder="Deposit UGX" required value={listingForm.deposit_amount} onChange={(e) => setListingForm({ ...listingForm, deposit_amount: e.target.value })} />
                     <select className="tuula-select" value={listingForm.rent_frequency} onChange={(e) => setListingForm({ ...listingForm, rent_frequency: e.target.value })}>
@@ -985,7 +985,7 @@ export default function BusinessWorkspacePage() {
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                       <input
                         className="tuula-input"
-                        style={{ maxWidth: "240px" }}
+                        style={{ flex: "1 1 200px", minWidth: 0 }}
                         type="file"
                         accept=".pdf,image/png,image/jpeg"
                         onChange={(e) => setAgreementFiles({ ...agreementFiles, [t.id]: e.target.files?.[0] || null })}
@@ -1019,14 +1019,14 @@ export default function BusinessWorkspacePage() {
 
                     {/* Record Manual Payment */}
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                      <input className="tuula-input" style={{ maxWidth: "160px" }} type="number" value={pf.amount} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, amount: e.target.value } })} placeholder="Amount UGX" />
-                      <select className="tuula-select" style={{ maxWidth: "185px" }} value={pf.method} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, method: e.target.value } })}>
+                      <input className="tuula-input" style={{ flex: "1 1 130px", minWidth: 0 }} type="number" value={pf.amount} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, amount: e.target.value } })} placeholder="Amount UGX" />
+                      <select className="tuula-select" style={{ flex: "1 1 160px", minWidth: 0 }} value={pf.method} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, method: e.target.value } })}>
                         <option value="mtn_momo">MTN Mobile Money</option>
                         <option value="airtel_money">Airtel Money</option>
                         <option value="bank">Bank Transfer</option>
                         <option value="cash">Cash</option>
                       </select>
-                      <input className="tuula-input" style={{ maxWidth: "220px" }} value={pf.reference} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, reference: e.target.value } })} placeholder="Payment reference (MTN/Airtel/Bank)" />
+                      <input className="tuula-input" style={{ flex: "1 1 180px", minWidth: 0 }} value={pf.reference} onChange={(e) => setPaymentForm({ ...paymentForm, [t.id]: { ...pf, reference: e.target.value } })} placeholder="Payment reference (MTN/Airtel/Bank)" />
                       <button
                         type="button"
                         className="tuula-btn tuula-btn-primary"
@@ -1051,11 +1051,11 @@ export default function BusinessWorkspacePage() {
               <div className="tuula-card" style={{ padding: "20px", display: "grid", gap: "10px" }}>
                 <h3 style={{ fontWeight: 700 }}>Record Property Expense</h3>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <input className="tuula-input" style={{ maxWidth: "150px" }} placeholder="Category" value={expenseForm.category} onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })} />
-                  <input className="tuula-input" style={{ maxWidth: "140px" }} type="number" placeholder="Amount UGX" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
-                  <input className="tuula-input" style={{ maxWidth: "155px" }} type="date" value={expenseForm.incurred_on} onChange={(e) => setExpenseForm({ ...expenseForm, incurred_on: e.target.value })} />
-                  <input className="tuula-input" style={{ maxWidth: "170px" }} placeholder="Payee" value={expenseForm.payee} onChange={(e) => setExpenseForm({ ...expenseForm, payee: e.target.value })} />
-                  <input className="tuula-input" style={{ flex: 1, minWidth: "180px" }} placeholder="Notes" value={expenseForm.notes} onChange={(e) => setExpenseForm({ ...expenseForm, notes: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: "1 1 140px", minWidth: 0 }} placeholder="Category" value={expenseForm.category} onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: "1 1 130px", minWidth: 0 }} type="number" placeholder="Amount UGX" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: "1 1 150px", minWidth: 0 }} type="date" value={expenseForm.incurred_on} onChange={(e) => setExpenseForm({ ...expenseForm, incurred_on: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: "1 1 150px", minWidth: 0 }} placeholder="Payee" value={expenseForm.payee} onChange={(e) => setExpenseForm({ ...expenseForm, payee: e.target.value })} />
+                  <input className="tuula-input" style={{ flex: "2 1 180px", minWidth: 0 }} placeholder="Notes" value={expenseForm.notes} onChange={(e) => setExpenseForm({ ...expenseForm, notes: e.target.value })} />
                   <button
                     type="button"
                     className="tuula-btn tuula-btn-secondary"
@@ -1122,7 +1122,7 @@ export default function BusinessWorkspacePage() {
                 <ShieldCheck size={17} /> Account & Organisations
               </h2>
               <p style={{ fontSize: "0.9rem", marginBottom: "6px" }}><strong>Display Name:</strong> {me?.profile.display_name}</p>
-              <p style={{ fontSize: "0.9rem", marginBottom: "12px" }}><strong>User ID:</strong> <code>{me?.user_id}</code></p>
+              <p style={{ fontSize: "0.9rem", marginBottom: "12px", overflowWrap: "anywhere" }}><strong>User ID:</strong> <code>{me?.user_id}</code></p>
               <h3 style={{ fontSize: "0.9rem", fontWeight: 700, marginBottom: "6px" }}>Active Workspaces</h3>
               <ul style={{ paddingLeft: "18px", fontSize: "0.86rem" }}>
                 {(me?.workspaces || []).map((w) => (
@@ -1141,8 +1141,8 @@ export default function BusinessWorkspacePage() {
               {selectedPropertyId ? (
                 <>
                   <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
-                    <input className="tuula-input" type="email" placeholder="Agent/Caretaker email" value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })} />
-                    <select className="tuula-select" style={{ maxWidth: "170px" }} value={grantForm.scope} onChange={(e) => setGrantForm({ ...grantForm, scope: e.target.value })}>
+                    <input className="tuula-input" style={{ flex: "1 1 200px", minWidth: 0 }} type="email" placeholder="Agent/Caretaker email" value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })} />
+                    <select className="tuula-select" style={{ flex: "1 1 160px", minWidth: 0 }} value={grantForm.scope} onChange={(e) => setGrantForm({ ...grantForm, scope: e.target.value })}>
                       <option value="advertise">Advertise (listing.manage)</option>
                       <option value="manage">Property Management</option>
                     </select>

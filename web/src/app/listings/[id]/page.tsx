@@ -239,7 +239,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   };
 
   return (
-    <div className="tuula-container" style={{ paddingTop: 22, paddingBottom: 72 }}>
+    <div className="tuula-container" style={{ paddingTop: 22, paddingBottom: 96 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <Link href="/" style={{ fontSize: 14, color: "var(--brand-primary)", textDecoration: "none", fontWeight: 600 }}>
           &larr; Back to Kampala Listings
@@ -406,13 +406,13 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))",
           gap: 24,
           marginTop: 20,
           alignItems: "start",
         }}
       >
-        <section className="tuula-card" style={{ padding: 24 }}>
+        <section className="tuula-card" style={{ padding: 24, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--brand-primary)", textTransform: "uppercase" }}>
               {listing.property_type.replace("_", " ")} &bull; {listing.property_title}
@@ -473,7 +473,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           {otherListings.length > 0 && (
             <div style={{ marginTop: 26, paddingTop: 18, borderTop: "1px solid var(--border-subtle)" }}>
               <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>Other Properties from {advertiser.display_name}</h2>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 12 }}>
                 {otherListings.map((ol) => (
                   <Link
                     key={ol.id}
@@ -491,7 +491,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           )}
         </section>
 
-        <aside id="contact-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <aside id="contact-panel" style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
           {/* Advertiser Identity Panel */}
           <div className="tuula-card" style={{ padding: 20 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em", marginBottom: 8 }}>

@@ -535,17 +535,17 @@ export default function TenantWorkspacePage() {
               <div className="tuula-card" style={{ padding: "20px" }}>
                 <h3 style={{ fontWeight: 700, marginBottom: "10px" }}>Upload Supporting Document</h3>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <select className="tuula-select" style={{ maxWidth: "240px" }} value={docAppId} onChange={(e) => setDocAppId(e.target.value)}>
+                  <select className="tuula-select" style={{ flex: "1 1 180px", minWidth: 0 }} value={docAppId} onChange={(e) => setDocAppId(e.target.value)}>
                     {applications.map((a) => (
                       <option key={a.id} value={a.id}>Application ({a.preferred_move_in})</option>
                     ))}
                   </select>
-                  <select className="tuula-select" style={{ maxWidth: "180px" }} value={docType} onChange={(e) => setDocType(e.target.value)}>
+                  <select className="tuula-select" style={{ flex: "1 1 150px", minWidth: 0 }} value={docType} onChange={(e) => setDocType(e.target.value)}>
                     <option value="national_id">National ID</option>
                     <option value="employment_letter">Employment Letter</option>
                     <option value="reference">Reference Letter</option>
                   </select>
-                  <input className="tuula-input" style={{ maxWidth: "240px" }} type="file" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+                  <input className="tuula-input" style={{ flex: "1 1 200px", minWidth: 0 }} type="file" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
                   <button
                     type="button"
                     className="tuula-btn tuula-btn-primary"
@@ -610,7 +610,7 @@ export default function TenantWorkspacePage() {
                   <Wrench size={16} /> Submit Maintenance Request
                 </h3>
                 <div style={{ display: "grid", gap: "10px" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
+                  <div className="tuula-form-row-3">
                     <select className="tuula-select" value={maintForm.tenancy_id} onChange={(e) => setMaintForm({ ...maintForm, tenancy_id: e.target.value })}>
                       {tenancies.map((t) => (
                         <option key={t.id} value={t.id}>{t.property_title} ({t.unit_code})</option>

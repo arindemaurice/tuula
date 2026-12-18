@@ -251,7 +251,7 @@ export default function AdminWorkspacePage() {
                 <div key={u.id} style={{ border: "1px solid var(--tuula-border)", borderRadius: "10px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                   <div>
                     <div style={{ fontWeight: 700 }}>{u.display_name}</div>
-                    <div className="tuula-muted" style={{ fontSize: "0.8rem" }}>
+                    <div className="tuula-muted" style={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>
                       {u.email || u.phone_number || u.id} • Status: <strong>{u.status}</strong>
                     </div>
                   </div>
@@ -348,7 +348,7 @@ export default function AdminWorkspacePage() {
                       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                         <input
                           className="tuula-input"
-                          style={{ flex: 1, minWidth: "200px" }}
+                          style={{ flex: "1 1 180px", minWidth: 0 }}
                           placeholder="Moderation rationale..."
                           value={decisionNotes[r.moderation_case.id] || ""}
                           onChange={(e) => setDecisionNotes({ ...decisionNotes, [r.moderation_case!.id]: e.target.value })}
@@ -378,7 +378,7 @@ export default function AdminWorkspacePage() {
             <div style={{ display: "grid", gap: "8px" }}>
               {overview.recent_audit_events.map((ev) => (
                 <div key={ev.id} style={{ borderBottom: "1px solid var(--tuula-border)", paddingBottom: "8px", fontSize: "0.85rem", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                  <span><strong>{ev.action}</strong> • {ev.resource_type} ({ev.resource_id})</span>
+                  <span style={{ overflowWrap: "anywhere" }}><strong>{ev.action}</strong> • {ev.resource_type} ({ev.resource_id})</span>
                   <span className="tuula-muted">{new Date(ev.created_at).toLocaleString()}</span>
                 </div>
               ))}

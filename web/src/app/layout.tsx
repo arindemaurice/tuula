@@ -1,7 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "@/styles/tokens.css";
 import { Navbar } from "@/components/Navbar";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   title: "Tuula — Smarter Renting. Better Living.",
@@ -13,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <Navbar />
-        <main style={{ minHeight: "calc(100vh - 220px)", paddingBottom: 64 }}>{children}</main>
+        <main style={{ minHeight: "calc(100vh - 220px)", paddingBottom: 64, width: "100%", maxWidth: "100%", overflowX: "clip" }}>{children}</main>
         <footer
           style={{
             background: "var(--brand-navy)",
@@ -26,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             className="tuula-container"
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))",
               gap: 24,
               marginBottom: 28,
             }}
