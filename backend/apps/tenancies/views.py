@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.common.storage import store_private_document
+from apps.common.storage import get_private_download_url, store_private_document
 from apps.enquiries.models import Application
 from apps.finance.models import DepositRecord, FinancialEvent
 from apps.operations.models import AuditEvent
@@ -221,6 +221,16 @@ class AgreementDownloadView(APIView):
         if not (is_party or is_mgr):
             raise PermissionDenied("Not authorised to download this agreement.")
         ag = get_object_or_404(Agreement, id=ag_id, tenancy=tenancy)
+        presigned = get_private_download_url(ag.storage_key)
+        if presigned:
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="agreement.downloaded",
+                resource_type="agreement",
+                resource_id=str(ag.id),
+                organisation_id=tenancy.lessor_organisation_id,
+            )
+            return HttpResponseRedirect(presigned)
         file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / ag.storage_key).resolve()
         root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
         if not file_path.is_relative_to(root_path) or not file_path.exists():

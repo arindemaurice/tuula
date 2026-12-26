@@ -1,3 +1,12 @@
+# Tuula — Overview
+
+> Consolidated documentation. Merged from: MASTER_ROADMAP.md, PRODUCT_REQUIREMENTS.md, USER_JOURNEYS.md, UI_UX_GUIDELINES.md
+
+
+---
+
+<!-- Source: MASTER_ROADMAP.md -->
+
 # TUULA
 ## Master Product Roadmap, System Workflow & Development Blueprint
 
@@ -1185,3 +1194,431 @@ We do not build four unrelated applications. We do not build a marketplace that 
 Every feature must fit into the overall rental lifecycle.
 
 **Tuula: Smarter Renting. Better Living.**
+
+
+---
+
+<!-- Source: PRODUCT_REQUIREMENTS.md -->
+
+# Tuula Product Requirements
+
+**Product:** Tuula  
+**Launch market:** Uganda, beginning with Kampala  
+**Product direction:** Phased rental ecosystem  
+**Status:** Product discovery baseline  
+**Version:** 0.1
+
+## 1. Product vision
+
+Tuula connects tenants, landlords, property managers, rental agents, and service providers through a single rental ecosystem. It supports the rental journey from property discovery and enquiries through applications, tenancy, rent management, maintenance, renewal, and move-out.
+
+The product will be delivered in stages. Each stage must provide a useful, tested workflow before the next stage is introduced.
+
+## 2. User roles
+
+- **Tenant:** searches and saves properties, requests viewings, applies, views tenancy and payment records, requests maintenance, and reports suspicious listings.
+- **Landlord:** manages properties and units, publishes listings, reviews enquiries and applications, manages tenancies, and tracks rent.
+- **Property manager:** manages assigned properties and tenants with permissions granted by the relevant landlord or organisation.
+- **Rental agent:** creates or manages authorised listings, coordinates viewings, and tracks agreed commissions.
+- **Service provider:** receives and manages assigned maintenance or property-service jobs in a later stage.
+- **Platform administrator/moderator:** reviews listings and reports, manages verification, investigates suspicious activity, and applies proportionate platform restrictions.
+
+A user may hold more than one role. Access must be based on explicit memberships and permissions, not merely on a user-selected role label.
+
+## 3. Phased product scope
+
+### Stage 1: Marketplace and basic trust & safety
+
+- Registration, authentication, and role-aware profiles.
+- Landlord and authorised-agent property onboarding.
+- Properties containing one or more rentable units.
+- Listing details: property type, location, rent, deposit, availability, amenities, rules, and media.
+- Public property search and filters.
+- Property detail pages and saved properties.
+- Tenant enquiries and viewing requests.
+- Listing reporting and administrator moderation.
+- Basic advertiser and listing verification status indicators.
+- Listing status history and audit records.
+
+### Stage 2: Property and tenant management
+
+- Property portfolios and unit management.
+- Tenant records and tenancy records.
+- Occupancy and vacancy tracking.
+- Lease dates and document storage.
+- Organisation memberships and scoped staff permissions.
+- Property activity history.
+
+### Stage 3: Rent and financial operations
+
+- Rent schedules and due dates.
+- Partial, advance, and overpayments.
+- Deposits, payment records, receipts, and arrears.
+- Manual payment recording and reconciliation.
+- Payment reminders and financial reports.
+- Later integrations with appropriately authorised Mobile Money and bank providers.
+
+### Stage 4: Tenant services
+
+- Tenant portal.
+- Digital tenancy documents and renewal workflows.
+- Maintenance requests and job tracking.
+- Move-in and move-out inspections.
+- Utility and service charge records.
+- Notifications and communication history.
+
+### Stage 5: Trust and verification
+
+- Landlord identity and authority checks.
+- Property and agent verification workflows.
+- Consent-based rental references.
+- Reviews, disputes, appeals, and correction workflows.
+- More advanced fraud monitoring.
+
+### Stage 6: Ecosystem expansion
+
+- Agent commission management.
+- Service-provider marketplace.
+- Subscription and promoted-listing features.
+- Portfolio analytics and rental insights.
+- AI-assisted support and recommendations.
+- Configuration for expansion beyond Uganda.
+
+## 4. Stage 1 functional requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| TU-001 | Users can register, authenticate, and verify contact details. | Must |
+| TU-002 | Server-side role and permission checks protect all restricted actions. | Must |
+| TU-003 | Landlords can create and maintain profiles. | Must |
+| TU-004 | Landlords and authorised agents can create and edit properties. | Must |
+| TU-005 | A property can contain multiple separately rentable units. | Must |
+| TU-006 | Listings support photos and relevant property details. | Must |
+| TU-007 | Listings have explicit draft, pending-review, published, unavailable, suspended, and rejected states as applicable. | Must |
+| TU-008 | Tenants can search and filter published listings without registering. | Must |
+| TU-009 | Tenants can view property details and save properties. | Should |
+| TU-010 | Tenants can submit enquiries and viewing requests. | Must |
+| TU-011 | Landlords and authorised managers can manage enquiries and viewing requests. | Must |
+| TU-012 | Users can report suspicious or misleading listings. | Must |
+| TU-013 | Moderators can review reports and take documented action. | Must |
+| TU-014 | Important listing changes and moderation actions are auditable. | Must |
+
+## 5. Fake or misleading property reporting workflow
+
+### 5.1 User story
+
+As a tenant or other platform user, I want to report a property that does not exist so that Tuula can investigate the listing and reduce the risk of other people being misled or defrauded.
+
+### 5.2 Report reason
+
+The reporting form must include the reason:
+
+- **Property does not exist** (reason code: `property-does-not-exist`).
+- Advertiser is not authorised to advertise the property.
+- Incorrect or misleading rent or deposit.
+- Property is already occupied or unavailable.
+- Duplicate or copied listing.
+- Suspected deposit or payment fraud.
+- Fake or misleading photographs.
+- Other suspicious activity.
+
+The reporter may provide additional explanatory details. Details are optional; the reason code is required. The interface must warn users not to submit passwords, full payment credentials, or unnecessary sensitive personal information.
+
+### 5.3 Submission and handling
+
+1. A user opens the listing's **Report listing** action.
+2. The user selects **Property does not exist** or another available reason.
+3. The user may add an explanation and relevant evidence.
+4. Tuula creates a report with a unique reference, timestamp, listing reference, reporter reference where available, reason code, and report status.
+5. The report enters the moderation queue.
+6. The system preserves relevant listing details and an appropriate audit snapshot so later edits do not erase the evidence of what was reported.
+7. A moderator reviews the report, checks available evidence, and may request further information.
+8. Where there is a credible and sufficiently serious risk, the moderator may temporarily suspend or hide the listing while investigating.
+9. The advertiser is given an appropriate opportunity to respond, unless temporarily delaying notice is reasonably necessary to protect users or preserve an investigation.
+10. The moderator records the decision, evidence considered, reason, action taken, and review date.
+11. The reporter is notified of the outcome where appropriate, without disclosing another user's private information.
+12. The advertiser can request a review or appeal a moderation decision.
+
+### 5.4 Report and listing states
+
+**Report states:**
+
+- Submitted
+- Under review
+- Awaiting information
+- Action taken
+- No violation found
+- Closed
+- Appealed
+- Reopened
+
+**Listing states relevant to moderation:**
+
+- Draft
+- Pending review
+- Published
+- Temporarily suspended
+- Rejected
+- Unavailable
+- Removed
+
+A report does not automatically prove that a listing is fake. A report should trigger review, not an automatic finding of wrongdoing.
+
+### 5.5 Moderator actions
+
+Depending on the evidence and seriousness, authorised moderators may:
+
+- Request clarification or supporting evidence.
+- Require the advertiser to reconfirm availability or authority to advertise.
+- Temporarily hide or suspend a listing.
+- Reject or remove a listing that violates platform rules.
+- Restore a listing after review.
+- Restrict an account where there is a substantiated policy violation and the restriction is proportionate.
+- Escalate suspected criminal conduct through appropriate lawful channels.
+
+Every action must record the acting moderator, timestamp, reason, affected listing/account, and relevant report reference.
+
+### 5.6 Evidence and privacy
+
+- Limit access to reports and supporting evidence to authorised moderation personnel.
+- Do not expose the reporter's identity to the advertiser by default.
+- Collect only evidence reasonably needed to assess the report.
+- Store evidence securely and apply a defined retention policy.
+- Preserve relevant audit records when a listing is edited, unpublished, or removed.
+- Provide a way to correct inaccurate records and challenge moderation outcomes.
+- Do not publicly label a person a fraudster or criminal based only on an allegation.
+
+### 5.7 Acceptance criteria
+
+- A user can submit a report against a specific listing.
+- The reason code `property-does-not-exist` is available and stored accurately.
+- Additional details can be left blank.
+- A successful submission receives a unique report reference.
+- The report appears in the authorised moderation queue.
+- The listing and report are linked.
+- Moderators can inspect the listing history and record a decision.
+- A moderator can temporarily suspend and later restore or remove a listing, subject to permissions.
+- The advertiser can respond and appeal a decision.
+- The reporter's private information is not publicly disclosed.
+- A report alone does not automatically mark the advertiser as fraudulent.
+- All moderation actions are auditable.
+
+## 6. Trust, safety, and verification principles
+
+- Verify advertiser identity and authority to advertise using proportionate checks.
+- Distinguish identity verification from proof of property ownership.
+- Clearly communicate what each verification badge means and what checks were performed.
+- Do not imply that a verified badge guarantees a property is risk-free.
+- Support reporting of fake, duplicate, unavailable, or misleading listings.
+- Preserve listing history and moderation evidence.
+- Use risk signals to prioritise human review; automated risk scores must not independently declare a person guilty.
+- Provide fair notice, response, correction, and appeal processes.
+- Do not create public tenant blacklists or publish unverified allegations.
+- Payment and deposit guidance must clearly distinguish platform-recorded information from payments actually processed by Tuula.
+
+## 7. Privacy and security requirements
+
+- Collect the minimum personal information needed for each workflow.
+- Keep identity documents, contact details, financial records, and report evidence private.
+- Enforce server-side authorisation and organisation/property-level data isolation.
+- Maintain audit logs for sensitive changes and financial records.
+- Use secure file storage and controlled access to uploaded documents.
+- Define retention and deletion rules for personal data and evidence.
+- Provide processes for correcting inaccurate personal information.
+- Apply applicable Ugandan data-protection and consumer-protection requirements.
+
+## 8. Non-functional requirements
+
+- Responsive, mobile-first interfaces.
+- Usable on slower connections and lower-end devices.
+- Secure authentication and permission enforcement.
+- Reliable backups and recovery procedures.
+- Auditable administrative and financial actions.
+- Decimal-safe money calculations with explicit currency, initially UGX.
+- Clear date, time-zone, availability, and rent-due-date rules.
+- Accessible forms and clear error messages.
+- Automated tests for permissions, listing status transitions, reports, moderation, and audit history.
+
+## 9. Initial domain concepts
+
+- User
+- Role
+- Organisation
+- Membership
+- Landlord Profile
+- Tenant Profile
+- Agent Profile
+- Property
+- Unit
+- Listing
+- Listing Media
+- Listing Status History
+- Enquiry
+- Viewing Request
+- Rental Application
+- Tenancy
+- Rent Charge
+- Payment
+- Receipt
+- Maintenance Request
+- Property Inspection
+- Trust Report
+- Report Evidence
+- Moderation Case
+- Moderation Action
+- Appeal
+- Notification
+- Audit Event
+
+A property can contain multiple units. A listing should identify the unit or units being offered. Reports must reference the listing and retain an appropriate snapshot of the reported state. Access to report evidence and moderation records must be restricted.
+
+## 10. Initial success measures
+
+For the marketplace:
+
+- Active landlords and authorised agents.
+- Published and verified listings.
+- Percentage of listings with complete and current information.
+- Tenant enquiries and viewing requests.
+- Enquiry-to-viewing and viewing-to-tenancy conversion.
+
+For trust and safety:
+
+- Number of reports by reason.
+- Time to first moderation review.
+- Time to resolution.
+- Percentage of reports resulting in corrective action.
+- Repeat policy violations.
+- Appeal outcomes and reversal rates.
+- Rate of listings later found to be unavailable or materially misleading.
+
+Metrics should be interpreted carefully. A high number of reports can reflect better reporting access, not necessarily worse platform safety.
+
+## 11. Open decisions before implementation
+
+- Exact identity and property-authority verification methods and providers.
+- Whether all listings require approval or only higher-risk listings.
+- Moderator staffing, review targets, and escalation rules.
+- Evidence retention periods and appeal deadlines.
+- Which payment providers and regulatory arrangements are appropriate.
+- Initial property categories and Kampala launch areas.
+
+## 12. Working definition of Stage 1 success
+
+A landlord or authorised agent can publish an accurate available unit; a tenant can discover it, request a viewing, and report it if it appears not to exist; and Tuula moderators can investigate, take proportionate action, preserve an audit trail, and provide a fair review process.
+
+
+---
+
+<!-- Source: USER_JOURNEYS.md -->
+
+# Tuula User Journeys
+
+**Stage:** 1 — Requirements and Product Specification  
+**Scope:** End-to-end journeys covering the 25-step Tuula rental lifecycle.
+
+---
+
+## `UJ-01`: Unified Registration, Verification & Role Switching
+1. User opens Tuula (Web or Flutter) and registers with email or Ugandan phone number + password.
+2. Backend creates `User` + `UserProfile` and sends contact verification OTP/link (storing only hash/reference).
+3. User verifies contact channel.
+4. User searches properties as a Tenant and later creates an Organisation / Property as a Landlord without registering a second account.
+5. User switches workspace context (Tenant vs Landlord/Manager) in the UI; backend enforces scoped permissions per request.
+
+## `UJ-02`: Landlord Property, Unit & Listing Onboarding
+1. Landlord (or authorised Agent with a `PropertyManagementGrant`) creates a `Property` (district: Kampala, neighbourhood: e.g. Ntinda/Kiwatule, type: Apartments/Muzigo, amenities).
+2. Landlord adds `Unit` records (e.g., `A1`, `A2`, rent in UGX, deposit in UGX, bedrooms/bathrooms).
+3. Landlord/Agent drafts a `Listing` for `Unit A1`, uploads photos (EXIF GPS stripped, scanned/validated, stored in public media bucket), and previews the listing card with the advertiser identity panel.
+4. Listing passes completeness check and enters `pending_review` or `published` (per moderation policy).
+5. Unit `A1` now has one active `published` listing discoverable in public search.
+
+## `UJ-03`: Tenant Discovery, Shortlisting & Enquiry
+1. Guest or registered Tenant opens Tuula Discovery, filters by Kampala neighbourhood, max UGX rent, unit type, and bedrooms.
+2. Tenant inspects a property card showing photo + advertiser identity panel (name, role: Landlord/Manager/Agent, verification status & what was checked).
+3. Tenant opens the listing detail page, reviews unit details and advertiser's public profile, and saves the listing.
+4. Tenant logs in (if guest) and sends an enquiry message.
+5. Advertiser receives notification, views enquiry in their dashboard, and replies; both parties communicate without exposing restricted personal data.
+
+## `UJ-04`: Fake or Misleading Listing Report & Moderation
+1. Tenant spots a suspicious listing (e.g. suspected fake property or already occupied).
+2. Tenant clicks **Report listing**, selects `property-does-not-exist` (or another standard code), optionally adds details, and receives a report reference.
+3. Backend captures an immutable snapshot of the listing and queues a `ModerationCase`.
+4. Trust & Safety Moderator reviews the case, evidence, and listing history; temporarily suspends the listing while requesting proof of authority/availability from the advertiser.
+5. Advertiser receives notice (without seeing reporter identity) and submits response/appeal; Moderator records final decision (`Action taken` or `Restore`) and audit event.
+
+## `UJ-05`: Viewing Request & Rental Application
+1. Tenant requests a viewing on a published listing for a preferred date/time.
+2. Advertiser confirms or proposes a new time; after the visit, advertiser marks the viewing `completed`.
+3. Tenant submits a `RentalApplication` for the unit, attaching any required private documents (stored in private object storage).
+4. Landlord/Manager reviews the application and documents via short-lived signed URLs, and approves or declines with a recorded reason.
+
+## `UJ-06`: Tenancy Activation & Agreement Management
+1. From an approved application (or direct tenant invitation), Landlord/Manager initiates tenancy setup: start/end dates, rent (UGX), frequency, due day, deposit terms, and co-occupants.
+2. Backend locks the `Unit` row, verifies no overlapping active tenancy exists, creates the `Tenancy` + `TenancyParty` records, generates initial `RentCharge` schedule, and transitions the unit's active listing to `unavailable`.
+3. Landlord attaches or generates an `Agreement` (version 1, clearly marked non-certified until Ugandan legal review); Tenant views and confirms/signs per workflow.
+
+## `UJ-07`: Rent Schedule, Manual Payment Recording & Receipts
+1. Tenant views upcoming/due `RentCharge` in their Tenant Portal.
+2. Tenant pays Landlord via Cash, Bank, or Mobile Money outside the app (MVP) and provides reference.
+3. Landlord/Manager records the payment in Tuula (`Idempotency-Key`, amount in integer UGX, method, reference, date).
+4. Backend creates `Payment` + `FinancialEvent` + `FinancialAllocation` (supporting partial payments and advance credit) and issues a numbered ordinary `Receipt` (explicitly labelled as not an EFRIS fiscal receipt).
+5. If an error was made, Landlord issues a linked reversal event—never deleting the original payment.
+
+## `UJ-08`: Maintenance Request & Property Expenses
+1. Active Tenant submits a `MaintenanceRequest` (plumbing/electrical, urgency, photos).
+2. Landlord/Manager/Caretaker triages, assigns a Caretaker or Service Provider, and updates status (`in_progress` -> `completed`).
+3. Landlord/Manager records associated `Expense` (amount in UGX, payee, receipt) against the property/unit.
+
+## `UJ-09`: Lease Renewal, Move-Out Inspection & Deposit Settlement
+1. Near lease end, Landlord/Tenant either records a renewal (extending term / creating new tenancy period) or initiates move-out.
+2. Caretaker/Landlord and Tenant complete a `Move-out Inspection` comparing condition against move-in.
+3. Landlord records deposit deductions (with reasons/evidence) or refund events in `DepositRecord`, closes the tenancy, and marks the `Unit` available for a new `Listing`.
+
+
+---
+
+<!-- Source: UI_UX_GUIDELINES.md -->
+
+# Tuula UI/UX Guidelines
+
+**Canonical Reference:** Design tokens, navigation, layouts, advertiser identity presentation, and screen state requirements for Next.js (Web) and Flutter (Android, iOS, Windows).
+
+---
+
+## 1. Design Tokens (Light & Dark Mode, WCAG 2.1 AA)
+
+- **Canvas / Surface:** Light `#F8F9FA` / `#FFFFFF` / `#F1F4F2`; Dark `#0F1412` / `#171F1C` / `#1F2925`.
+- **Borders:** Light `#DCE3DF` / `#B7C4BD`; Dark `#2C3A34` / `#40524A`.
+- **Text:** Primary `#121C17` (Dark `#F1F5F3`), Secondary `#4A5952` (Dark `#A9B8B0`), Muted `#6B7A73` (Dark `#7F8F87`).
+- **Brand:** Primary `#0E6B4E` (Dark `#2AA87E`), Hover `#0A543D` (Dark `#3BC093`), Accent `#C85A17` (Dark `#E87B35`).
+- **Status:** Success `#0D5E43`/`#E6F4EE` (Dark `#6CE0B5`/`#133326`), Warning `#9A5B08`/`#FEF3E2`, Danger `#B42318`/`#FDECEC`, Info `#155EEF`/`#E8F2FC`.
+- **Typography:** `Plus Jakarta Sans` (headings/UI), `Inter` (tables/forms), `JetBrains Mono` (receipts, unit codes, tabular UGX figures). Minimum `44x44px` touch targets, `8px` input/button radius, `12px–16px` card radius.
+- **Accessibility & Motion:** Respect `prefers-reduced-motion` / `MediaQuery.disableAnimations`, full keyboard tab order, visible `:focus-visible` ring, semantic landmarks.
+
+---
+
+## 2. Navigation & Workspace Switcher (`ADR-001`)
+
+- **Web (Next.js):** Public header (Logo, quick Kampala/UGX search, Saved, List a Property, Auth/Workspace Switcher). Authenticated sidebar scoped by active workspace (Tenant, Landlord/Org, Trust & Safety/Admin).
+- **Flutter Mobile:** 5-tab bottom navigation in Tenant mode (`Discover`, `Saved`, `Inbox`, `My Home`, `Account`) and Landlord/Manager mode (`Dashboard`, `Properties`, `Pipeline`, `Operations`, `Account`).
+- **Flutter Windows:** Collapsible `240px` left rail + master-detail split panes for Properties/Units, Enquiries, Applications, Rent Ledgers, and Moderation Queues.
+
+---
+
+## 3. Property Discovery & Advertiser Identity Presentation
+
+Every `PropertyListingCard` and Property Detail page must connect property photos to the responsible authorised advertiser (`AdvertiserIdentityStrip`):
+- **Allowed public fields:** Avatar, Display Name, Advertiser Type (`Landlord`, `Property Manager`, `Agent`), Verification Status & exact check scope/date (never implying legal ownership guarantee), Active Listings count, Public Profile link, and **Enquire** / **Request Viewing** / **Save** / **Report Listing** actions.
+- **Strict privacy:** Never expose private phone numbers, email addresses, identity documents, or home addresses on public cards or detail pages.
+
+---
+
+## 4. Mandatory UI States (All Screens)
+
+Every interactive screen across Web and Flutter must implement:
+1. **Loading state:** Skeleton loaders (cards, tables, detail panels) or button spinners.
+2. **Empty state:** Clear icon/message + primary next action (e.g., *"Add your first unit"*).
+3. **Success state:** Updated UI + non-blocking toast (`aria-live="polite"`).
+4. **Error state:** Inline field validation or recoverable banner with Retry + `request_id` correlation reference.
+5. **Confirmation dialogs:** Mandatory for sensitive/destructive/financial actions (listing suspension, payment reversal, tenancy termination).

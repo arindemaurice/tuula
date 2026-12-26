@@ -100,3 +100,23 @@ def store_private_document(uploaded_file, prefix: str = "private_docs") -> dict:
         "size_bytes": len(raw_bytes),
         "checksum_sha256": hashlib.sha256(raw_bytes).hexdigest(),
     }
+
+
+def get_private_download_url(key: str, expires_in: int = 300) -> str | None:
+    """Return a short-lived S3 presigned URL when STORAGE_BACKEND=s3, else None (use local file)."""
+    if os.environ.get("STORAGE_BACKEND", "local").lower() != "s3":
+        return None
+    import boto3
+
+    client = boto3.client(
+        "s3",
+        endpoint_url=os.environ.get("S3_ENDPOINT_URL") or None,
+        region_name=os.environ.get("S3_REGION", "auto"),
+        aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
+    )
+    return client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": os.environ["S3_PRIVATE_BUCKET"], "Key": key},
+        ExpiresIn=expires_in,
+    )

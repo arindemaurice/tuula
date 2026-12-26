@@ -1,13 +1,18 @@
+import hashlib
+import uuid
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers, status
+from rest_framework import permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.finance.models import Expense, Payment, Receipt, RentCharge
+from apps.finance.gateway import initiate_gateway_collection, is_gateway_configured, verify_webhook_signature
+from apps.finance.models import Expense, Payment, PaymentAttempt, ProviderWebhookEvent, Receipt, RentCharge
 from apps.finance.services import compute_tenancy_balance, record_manual_payment, reverse_payment
 from apps.organisations.services import get_accessible_properties, user_has_property_permission
 from apps.properties.models import Property
@@ -141,3 +146,151 @@ class PropertyExpenseView(APIView):
         serializer.is_valid(raise_exception=True)
         exp = serializer.save(property=prop, recorded_by=request.user, currency="UGX")
         return Response(ExpenseSerializer(exp).data, status=status.HTTP_201_CREATED)
+
+
+class InitiatePaymentView(APIView):
+    """Initiate an online UGX payment collection using the configured gateway key."""
+
+    @extend_schema(request=dict, responses={201: dict})
+    @transaction.atomic
+    def post(self, request, tenancy_id):
+        tenancy, _ = _require_tenancy_read(request.user, tenancy_id)
+        idem_key = request.headers.get("Idempotency-Key") or request.data.get("idempotency_key")
+        if not idem_key:
+            raise ValidationError({"idempotency_key": "Idempotency-Key header or field is required."})
+        try:
+            amount = int(request.data.get("amount"))
+        except (TypeError, ValueError):
+            raise ValidationError({"amount": "Amount must be an integer in UGX."})
+        if amount <= 0:
+            raise ValidationError({"amount": "Amount must be positive."})
+
+        existing = PaymentAttempt.objects.filter(payer=request.user, idempotency_key=idem_key).first()
+        if existing:
+            return Response(
+                {
+                    "attempt_id": str(existing.id),
+                    "reference": existing.provider_reference,
+                    "state": existing.state,
+                    "amount": existing.amount,
+                    "currency": existing.currency,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if not is_gateway_configured():
+            return Response(
+                {"detail": "Online payment gateway is not configured."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        ref = f"TULPAY-{uuid.uuid4().hex[:12].upper()}"
+        attempt = PaymentAttempt.objects.create(
+            payer=request.user,
+            tenancy=tenancy,
+            provider="configured_gateway",
+            amount=amount,
+            currency="UGX",
+            idempotency_key=idem_key,
+            provider_reference=ref,
+            state=PaymentAttempt.State.INITIATED,
+        )
+
+        result = initiate_gateway_collection(
+            amount=amount,
+            currency="UGX",
+            reference=ref,
+            phone_number=str(request.data.get("phone_number") or getattr(request.user, "phone_number", "") or ""),
+            email=str(getattr(request.user, "email", "") or ""),
+            description=f"Rent payment for {tenancy.unit.property.title} ({tenancy.unit.unit_code})",
+        )
+        if not result.get("ok"):
+            attempt.state = PaymentAttempt.State.FAILED
+            attempt.save(update_fields=["state", "updated_at"])
+            return Response(
+                {
+                    "attempt_id": str(attempt.id),
+                    "reference": ref,
+                    "state": attempt.state,
+                    "detail": "Gateway declined or could not initiate collection.",
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        ext_ref = (
+            (result.get("data") or {}).get("reference")
+            or (result.get("data") or {}).get("id")
+            or ref
+        )
+        attempt.provider_reference = str(ext_ref)[:160]
+        attempt.save(update_fields=["provider_reference", "updated_at"])
+        return Response(
+            {
+                "attempt_id": str(attempt.id),
+                "reference": attempt.provider_reference,
+                "state": attempt.state,
+                "amount": attempt.amount,
+                "currency": attempt.currency,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PaymentWebhookView(APIView):
+    """Receive deduplicated, signature-verified callbacks from the configured payment gateway."""
+
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(request=dict, responses={200: dict})
+    @transaction.atomic
+    def post(self, request):
+        raw_body = request.body or b""
+        sig = request.headers.get("X-Signature") or request.headers.get("X-Webhook-Signature") or ""
+        sig_valid = verify_webhook_signature(raw_body, sig)
+        if not sig_valid:
+            return Response({"detail": "Invalid webhook signature."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        event_id = str(request.data.get("event_id") or request.data.get("id") or "")
+        reference = str(request.data.get("reference") or "")
+        event_status = str(request.data.get("status") or "").lower()
+        if not event_id or not reference:
+            raise ValidationError("event_id and reference are required.")
+
+        payload_hash = hashlib.sha256(raw_body).hexdigest()
+        webhook_event, created = ProviderWebhookEvent.objects.get_or_create(
+            provider="configured_gateway",
+            provider_event_id=event_id,
+            defaults={"signature_valid": True, "payload_hash": payload_hash, "processing_state": "received"},
+        )
+        if not created:
+            return Response({"status": "duplicate_ignored", "event_id": event_id})
+
+        attempt = PaymentAttempt.objects.select_for_update().filter(provider_reference=reference).first()
+        if not attempt:
+            webhook_event.processing_state = "unmatched"
+            webhook_event.processed_at = timezone.now()
+            webhook_event.save(update_fields=["processing_state", "processed_at", "updated_at"])
+            return Response({"status": "unmatched_reference"})
+
+        if event_status in ("succeeded", "success", "paid", "completed"):
+            attempt.state = PaymentAttempt.State.SUCCEEDED
+            attempt.save(update_fields=["state", "updated_at"])
+            payment = record_manual_payment(
+                tenancy=attempt.tenancy,
+                payer=attempt.payer,
+                amount=attempt.amount,
+                method=Payment.Method.MTN_MOMO,
+                reference=attempt.provider_reference,
+                idempotency_key=f"wh-{event_id}",
+                recorded_by=attempt.payer,
+            )
+            payment.verification_source = Payment.VerificationSource.PROVIDER_CALLBACK
+            payment.save(update_fields=["verification_source", "updated_at"])
+        elif event_status in ("failed", "cancelled", "expired"):
+            attempt.state = PaymentAttempt.State.FAILED
+            attempt.save(update_fields=["state", "updated_at"])
+
+        webhook_event.processing_state = "processed"
+        webhook_event.processed_at = timezone.now()
+        webhook_event.save(update_fields=["processing_state", "processed_at", "updated_at"])
+        return Response({"status": "processed", "attempt_state": attempt.state})

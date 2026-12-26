@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -13,7 +13,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.storage import store_private_document
+from apps.common.storage import get_private_download_url, store_private_document
 from apps.enquiries.models import Application, ApplicationDocument, Enquiry, EnquiryMessage, Viewing
 from apps.enquiries.serializers import EnquiryMessageSerializer, EnquirySerializer
 from apps.operations.models import AuditEvent, Notification
@@ -222,6 +222,15 @@ class ApplicationDocumentDownloadView(APIView):
         if not (is_applicant or is_reviewer):
             raise PermissionDenied("Not authorised to download this private document.")
         doc = get_object_or_404(ApplicationDocument, id=doc_id, application=app)
+        presigned = get_private_download_url(doc.storage_key)
+        if presigned:
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="document.downloaded",
+                resource_type="application_document",
+                resource_id=str(doc.id),
+            )
+            return HttpResponseRedirect(presigned)
         file_path = (Path(settings.PRIVATE_MEDIA_ROOT) / doc.storage_key).resolve()
         root_path = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
         if not file_path.is_relative_to(root_path) or not file_path.exists():

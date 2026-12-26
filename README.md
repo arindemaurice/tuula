@@ -16,7 +16,7 @@
 Tuula is a Uganda-first property technology platform that connects **tenants, landlords, property managers, and authorised rental agents** in one transparent workflow — from trustworthy home discovery and applications to active tenancies, auditable UGX rent tracking, maintenance, and trust & safety moderation.
 
 > **Positioning:** One platform for discovering, renting, and managing property across Uganda and wider East Africa.  
-> **Quick links:** [Product Showcase](#product-showcase) · [Who It's For](#built-for-every-role-in-ugandas-rental-ecosystem) · [Architecture](#architecture--tech-stack) · [Quick Start](#local-quick-start) · [Missing Features Analysis](docs/MISSING_FEATURES_ANALYSIS.md) · [GitHub Wiki](https://github.com/arindemaurice/tuula/wiki)
+> **Quick links:** [Product Showcase](#product-showcase) · [Who It's For](#built-for-every-role-in-ugandas-rental-ecosystem) · [Architecture](#architecture--tech-stack) · [Quick Start](#local-quick-start) · [Status & Missing Features](docs/STATUS_AND_ROADMAP.md) · [Technical Docs](docs/TECHNICAL_DOCS.md)
 
 ![Tuula Marketplace Hero — Discover available rooms, apartments, and houses across Kampala, Uganda](docs/screenshots/01-marketplace-hero.png)
 
@@ -135,39 +135,19 @@ pytest
 
 ## Project Status & Missing Features Analysis
 
-Tuula has completed **Stages 00–19** (see [`docs/EXECUTION_STATUS.md`](docs/EXECUTION_STATUS.md)) and is preparing for **Stage 20 — Kampala Pilot & Production Operations**.
+Tuula has completed **Stages 00–19** and is preparing for **Stage 20 — Kampala Pilot & Production Operations**.
 
-We completed a full codebase-grounded gap analysis in **[`docs/MISSING_FEATURES_ANALYSIS.md`](docs/MISSING_FEATURES_ANALYSIS.md)** (and on the [GitHub Wiki](https://github.com/arindemaurice/tuula/wiki/Missing-Features-and-Roadmap)). Key priorities:
+See **[`docs/STATUS_AND_ROADMAP.md`](docs/STATUS_AND_ROADMAP.md)** for execution status, known issues, release notes, work log, and the prioritised P0–P3 gap analysis.
 
-| Priority | Summary of Remaining Work |
+## Documentation
+
+All documentation is consolidated into **3 markdown files** inside `docs/`:
+
+| Document | Contents |
 |---|---|
-| **P0 — Pilot Blockers** | Outbound Email/SMS OTP delivery; persistent S3 object storage + presigned private downloads ([Issue `#20`](https://github.com/arindemaurice/tuula/issues/20)); scheduled jobs for rent charges, overdue transitions, reminders & 14-day freshness decay; Playwright E2E, load testing, Uganda Landlord & Tenant Act 2022 legal review & PDPO privacy compliance ([Issue `#21`](https://github.com/arindemaurice/tuula/issues/21)). |
-| **P1 — Core Product Depth** | MTN Mobile Money & Airtel Money collection + webhooks; PDF receipts & CSV exports; standalone security deposit lifecycle; interactive map discovery, saved searches & listing comparison; full listing/unit/media edit & delete CRUD; maintenance/inspection photos & Yaka/NWSC meter readings; automatic event notifications & live chat; self-service verification uploads & duplicate-photo fraud detection; e-signed agreement templates. |
-| **P2 — Cross-Platform Parity** | Full Flutter write/mutation flows (registration, apply, enquire, save, report, rent balance, maintenance), Landlord/Agent/Windows desktop dashboards, FCM/APNs push notifications, and macOS/Xcode iOS signing. |
-| **P3 — Ecosystem & Scale** | Subscriptions & promoted listings, agent commission payouts, service providers marketplace, Luganda/Swahili localisation, analytics charts, Sentry/APM observability, and macOS/Linux desktop targets. |
-
----
-
-## Documentation & Wiki
-
-Visit the **[Tuula GitHub Wiki](https://github.com/arindemaurice/tuula/wiki)** for the marketing overview, visual product tour, and roadmap. Detailed technical docs live in `docs/`:
-
-| Document | Purpose |
-|---|---|
-| [Missing Features Analysis](docs/MISSING_FEATURES_ANALYSIS.md) | Prioritised P0–P3 gap analysis against the roadmap |
-| [Master Product Roadmap](docs/MASTER_ROADMAP.md) | Full product vision, Uganda market strategy & lifecycle blueprint |
-| [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) | Functional & non-functional requirements and acceptance criteria |
-| [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | Modular monolith design across API, web & Flutter |
-| [Database Design](docs/DATABASE_DESIGN.md) & [ERD](docs/DATABASE_ERD.md) | Schema, constraints & entity relationships |
-| [API Specification](docs/API_SPECIFICATION.md) | Versioned REST API contracts |
-| [Role & Permission Matrix](docs/ROLE_PERMISSION_MATRIX.md) | Scoped RBAC & property grant rules |
-| [Security Architecture](docs/SECURITY_ARCHITECTURE.md) & [Findings](docs/SECURITY_FINDINGS.md) | Security baseline, threat controls & resolved findings |
-| [Deployment Architecture](docs/DEPLOYMENT_ARCHITECTURE.md) & [Runbook](docs/OPERATIONS_RUNBOOK.md) | Hosting, staging, env vars & operational procedures |
-| [Execution Status](docs/EXECUTION_STATUS.md) & [Known Issues](docs/KNOWN_ISSUES.md) | Stage tracker & open infrastructure/release items |
-| [Testing Strategy](docs/TESTING_STRATEGY.md) & [Results](docs/TEST_RESULTS.md) | Automated test coverage & verification records |
-| [UI/UX Guidelines](docs/UI_UX_GUIDELINES.md) & [User Journeys](docs/USER_JOURNEYS.md) | Design system tokens & core user flows |
-| [Architecture Decisions](docs/ARCHITECTURE_DECISIONS.md) | ADRs covering key technical trade-offs |
-| [Release Notes](docs/RELEASE_NOTES.md) & [Work Log](docs/WORK_LOG.md) | Milestone history and delivery log |
+| [`docs/OVERVIEW.md`](docs/OVERVIEW.md) | Master product roadmap, product requirements, user journeys & UI/UX guidelines |
+| [`docs/TECHNICAL_DOCS.md`](docs/TECHNICAL_DOCS.md) | System architecture, ADRs, database design & ERD, API spec, RBAC matrix, security, deployment, runbook & testing |
+| [`docs/STATUS_AND_ROADMAP.md`](docs/STATUS_AND_ROADMAP.md) | Execution status, missing features analysis, known issues, release notes & work log |
 
 ---
 
