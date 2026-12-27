@@ -3,6 +3,7 @@
 </p>
 
 # Tuula
+*best renting*
 
 **Smarter Renting. Better Living.**
 
